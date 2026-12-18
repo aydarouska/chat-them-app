@@ -1,0 +1,332 @@
+-- =====================================================================
+-- Chat Them — الـ Realtime والتخزين والإشعارات
+--
+-- ليه Broadcast من الداتابيز بدل Postgres Changes؟
+--   Postgres Changes بيفحص صلاحية كل رسالة لكل مشترك (بطيء مع العدد الكبير).
+--   Broadcast من الداتابيز: التريجر بيبعت الحدث مرة واحدة على "قناة خاصة"
+--   (private channel) والصلاحية بتتفحص مرة واحدة وقت الاشتراك.
+--   ده الأسلوب اللي Supabase بتنصح بيه للتطبيقات الكبيرة.
+--
+-- أسماء القنوات:
+--   conv:<conversation_id>  => أحداث محادثة معينة (رسايل، قراءة، كتابة، ورقة مشتركة)
+--   user:<user_id>          => أحداث خاصة بالمستخدم (تحديث قايمة الشاتات)
+--   online                  => مين متصل دلوقتي (Presence)
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- هل المستخدم الحالي يقدر يدخل القناة دي؟
+-- بنستخدم exception علشان لو اسم القناة فيه uuid غلط مايوقعش الاستعلام
+-- ---------------------------------------------------------------------
+create or replace function public.can_access_topic(p_topic text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if p_topic = 'online' then
+    return auth.uid() is not null;
+  end if;
+  if p_topic = 'user:' || auth.uid()::text then
+    return true;
+  end if;
+  if split_part(p_topic, ':', 1) = 'conv' then
+    -- split_part(..., 2) = الجزء اللي بعد "conv:" وهو id المحادثة
+    return public.is_member(split_part(p_topic, ':', 2)::uuid);
+  end if;
+  return false;
+exception when others then
+  return false;
+end;
+$$;
+
+-- صلاحية الاستقبال من القنوات الخاصة
+drop policy if exists chat_them_realtime_select on realtime.messages;
+create policy chat_them_realtime_select on realtime.messages
+  for select to authenticated
+  using (public.can_access_topic(realtime.topic()));
+
+-- صلاحية الإرسال من الموبايل (مؤشر الكتابة، المسودة اللايف، التواجد)
+-- ممنوع الموبايل يبعت على قناة user: غير بتاعته، وممنوع يبعت أحداث الرسايل نفسها
+drop policy if exists chat_them_realtime_insert on realtime.messages;
+create policy chat_them_realtime_insert on realtime.messages
+  for insert to authenticated
+  with check (
+    public.can_access_topic(realtime.topic())
+    and realtime.messages.extension in ('broadcast', 'presence')
+  );
+
+-- ---------------------------------------------------------------------
+-- تريجر: لما رسالة جديدة تتسجل => ابعتها لكل اللي فاتحين المحادثة
+-- + نبه كل عضو على قناته الخاصة علشان قايمة الشاتات تتحدث
+-- ---------------------------------------------------------------------
+create or replace function public.broadcast_message()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_member uuid;
+  v_event  text := case when tg_op = 'INSERT' then 'message' else 'message_update' end;
+begin
+  perform realtime.send(to_jsonb(new), v_event, 'conv:' || new.conversation_id::text, true);
+
+  if tg_op = 'INSERT' then
+    for v_member in
+      select user_id from public.conversation_members where conversation_id = new.conversation_id
+    loop
+      perform realtime.send(
+        jsonb_build_object('conversation_id', new.conversation_id, 'message_id', new.id,
+                           'sender_id', new.sender_id, 'created_at', new.created_at),
+        'inbox', 'user:' || v_member::text, true);
+    end loop;
+  end if;
+  return new;
+exception when others then
+  -- لو الـ Realtime وقع لأي سبب، الرسالة نفسها لازم تتسجل عادي
+  raise warning 'broadcast_message failed: %', sqlerrm;
+  return new;
+end;
+$$;
+
+drop trigger if exists messages_broadcast on public.messages;
+create trigger messages_broadcast
+  after insert or update on public.messages
+  for each row execute function public.broadcast_message();
+
+-- تريجر: علامات الوصول/القراءة اتغيرت => ابعتها (علشان الصح الزرقا تظهر لايف)
+create or replace function public.broadcast_receipt()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  -- بنبعت بس لو العلامات اتحركت فعلًا (مش أي تعديل تاني زي الكتم)
+  if new.last_read_at is distinct from old.last_read_at
+     or new.last_delivered_at is distinct from old.last_delivered_at
+     or new.live_typing_opt_in is distinct from old.live_typing_opt_in then
+    perform realtime.send(
+      jsonb_build_object(
+        'user_id', new.user_id,
+        'last_delivered_at', new.last_delivered_at,
+        'last_read_at', new.last_read_at,
+        'live_typing_opt_in', new.live_typing_opt_in),
+      'receipt', 'conv:' || new.conversation_id::text, true);
+  end if;
+  return new;
+exception when others then
+  raise warning 'broadcast_receipt failed: %', sqlerrm;
+  return new;
+end;
+$$;
+
+drop trigger if exists members_broadcast_receipt on public.conversation_members;
+create trigger members_broadcast_receipt
+  after update on public.conversation_members
+  for each row execute function public.broadcast_receipt();
+
+-- تريجر: عضو اتضاف => نبهه على قناته علشان الجروب يظهر عنده فورًا
+create or replace function public.broadcast_membership()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform realtime.send(
+    jsonb_build_object('conversation_id', new.conversation_id),
+    'inbox', 'user:' || new.user_id::text, true);
+  return new;
+exception when others then
+  return new;
+end;
+$$;
+
+drop trigger if exists members_broadcast_insert on public.conversation_members;
+create trigger members_broadcast_insert
+  after insert on public.conversation_members
+  for each row execute function public.broadcast_membership();
+
+-- تريجر: عملية جديدة على الورقة المشتركة
+create or replace function public.broadcast_note_op()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform realtime.send(to_jsonb(new), 'note_op', 'conv:' || new.conversation_id::text, true);
+  return new;
+exception when others then
+  return new;
+end;
+$$;
+
+drop trigger if exists note_ops_broadcast on public.note_ops;
+create trigger note_ops_broadcast
+  after insert on public.note_ops
+  for each row execute function public.broadcast_note_op();
+
+-- تريجر: رياكشن اتضاف/اتشال
+create or replace function public.broadcast_reaction()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_row  public.reactions;
+  v_conv uuid;
+begin
+  -- في الحذف NEW بيبقى فاضي، فبناخد OLD
+  if tg_op = 'DELETE' then v_row := old; else v_row := new; end if;
+  select conversation_id into v_conv from public.messages where id = v_row.message_id;
+  perform realtime.send(
+    jsonb_build_object('op', tg_op, 'message_id', v_row.message_id,
+                       'user_id', v_row.user_id, 'emoji', v_row.emoji),
+    'reaction', 'conv:' || v_conv::text, true);
+  return null;
+exception when others then
+  return null;
+end;
+$$;
+
+drop trigger if exists reactions_broadcast on public.reactions;
+create trigger reactions_broadcast
+  after insert or update or delete on public.reactions
+  for each row execute function public.broadcast_reaction();
+
+-- ---------------------------------------------------------------------
+-- التخزين: bucket خاص للميديا (الملفات نفسها متشفرة قبل الرفع)
+-- المسار: <conversation_id>/<file_id>
+-- ---------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('media', 'media', false, 52428800)  -- 50 ميجا كحد أقصى للملف
+on conflict (id) do nothing;
+
+drop policy if exists media_select on storage.objects;
+create policy media_select on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'media'
+    -- (storage.foldername(name))[1] = أول فولدر في المسار = id المحادثة
+    and public.can_access_topic('conv:' || (storage.foldername(name))[1])
+  );
+
+drop policy if exists media_insert on storage.objects;
+create policy media_insert on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'media'
+    and public.can_access_topic('conv:' || (storage.foldername(name))[1])
+  );
+
+-- bucket عام لصور البروفايل
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('avatars', 'avatars', true, 5242880)
+on conflict (id) do nothing;
+
+drop policy if exists avatars_insert on storage.objects;
+create policy avatars_insert on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists avatars_update on storage.objects;
+create policy avatars_update on storage.objects
+  for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ---------------------------------------------------------------------
+-- الإشعارات: الداتابيز بتنادي Edge Function اسمها push
+-- محتاجين pg_net (لإرسال HTTP) و pg_cron (للتذكيرات كل دقيقة)
+-- كل حاجة هنا ملفوفة بـ exception علشان المشروع يشتغل حتى لو الإضافات مش مفعلة
+-- ---------------------------------------------------------------------
+do $$
+begin
+  create extension if not exists pg_net;
+exception when others then
+  raise notice 'pg_net not available — push disabled until you enable it';
+end $$;
+
+-- دالة مساعدة: نداء دالة الإشعارات
+create or replace function private.call_push(p_body jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public, private
+as $$
+declare
+  v_url    text := (select value from private.settings where key = 'push_url');
+  v_secret text := (select value from private.settings where key = 'push_secret');
+begin
+  -- لو الإعدادات مش موجودة لسه => مفيش إشعارات (من غير ما نوقف أي حاجة)
+  if v_url is null or v_secret is null then return; end if;
+  perform net.http_post(
+    url     := v_url,
+    body    := p_body,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', v_secret)
+  );
+exception when others then
+  raise warning 'call_push failed: %', sqlerrm;
+end;
+$$;
+
+create or replace function public.notify_new_message()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, private
+as $$
+begin
+  if new.kind <> 'system' then
+    perform private.call_push(jsonb_build_object('type', 'message', 'message_id', new.id));
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists messages_push on public.messages;
+create trigger messages_push
+  after insert on public.messages
+  for each row execute function public.notify_new_message();
+
+-- ---------------------------------------------------------------------
+-- "ارد بعدين": كل دقيقة نشوف التذكيرات اللي جه وقتها ونبعت إشعار
+-- ---------------------------------------------------------------------
+create or replace function public.dispatch_due_reminders()
+returns integer
+language plpgsql
+security definer
+set search_path = public, private
+as $$
+declare
+  v_row   public.reminders;
+  v_count integer := 0;
+begin
+  for v_row in
+    select * from public.reminders
+    where not notified and not done and remind_at <= now()
+    order by remind_at
+    limit 500                     -- حد أقصى في الدورة الواحدة علشان منضغطش السيرفر
+    for update skip locked        -- لو دورتين اشتغلوا مع بعض محدش ياخد نفس التذكير
+  loop
+    perform private.call_push(jsonb_build_object('type', 'reminder', 'reminder_id', v_row.id));
+    update public.reminders set notified = true where id = v_row.id;
+    v_count := v_count + 1;
+  end loop;
+  return v_count;
+end;
+$$;
+
+revoke all on function public.dispatch_due_reminders() from public, anon, authenticated;
+
+do $$
+begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('chat-them-reminders', '* * * * *', 'select public.dispatch_due_reminders();');
+exception when others then
+  raise notice 'pg_cron not available — reminders will only show inside the app';
+end $$;

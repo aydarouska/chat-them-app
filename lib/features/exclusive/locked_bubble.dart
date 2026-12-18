@@ -1,0 +1,155 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+
+import '../../core/formatters.dart';
+import '../../data/chat_service.dart';
+import '../../data/models.dart';
+import '../chat/chat_controller.dart';
+
+/// =====================================================================
+/// فقاعة الرسالة المقفولة (📍 بمكان / ⏳ كبسولة زمنية)
+/// المحتوى متشفر بمفتاح محفوظ على السيرفر، والسيرفر مابيسلمهوش
+/// غير لما الشرط يتحقق (المكان أو الميعاد) — يعني مفيش طريقة للغش من الموبايل.
+/// =====================================================================
+class LockedBubble extends StatefulWidget {
+  const LockedBubble({super.key, required this.message, required this.controller, required this.mine});
+  final ChatMessage message;
+  final ChatController controller;
+  final bool mine;
+
+  @override
+  State<LockedBubble> createState() => _LockedBubbleState();
+}
+
+class _LockedBubbleState extends State<LockedBubble> {
+  Timer? _ticker;
+  bool _busy = false;
+
+  ChatMessage get m => widget.message;
+  bool get isGeo => m.kind == MessageKind.geoLocked;
+  DateTime? get unlockAt => DateTime.tryParse(m.lockInfo?['unlock_at'] as String? ?? '');
+
+  @override
+  void initState() {
+    super.initState();
+    // عداد الكبسولة بيتحدث كل ثانية لحد ما تتفتح
+    if (!isGeo && m.payload == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _unlock() async {
+    setState(() => _busy = true);
+    try {
+      if (isGeo) {
+        final pos = await _currentPosition();
+        await widget.controller.unlock(m, lat: pos.latitude, lng: pos.longitude);
+      } else {
+        await widget.controller.unlock(m);
+      }
+      _ticker?.cancel();
+    } on UnlockException catch (e) {
+      _snack(e.message);
+    } catch (e) {
+      _snack(e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<Position> _currentPosition() async {
+    if (!await Geolocator.isLocationServiceEnabled()) throw 'شغّل الـ GPS الأول';
+    var perm = await Geolocator.checkPermission();
+    if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+    if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+      throw 'محتاجين إذن الموقع علشان نفتح الرسالة';
+    }
+    return Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
+  }
+
+  void _snack(String s) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final label = m.lockInfo?['label'] as String?;
+    final radius = m.lockInfo?['radius_m'];
+
+    final header = Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(isGeo ? '📍' : '⏳', style: const TextStyle(fontSize: 18)),
+      const SizedBox(width: 6),
+      Flexible(
+        child: Text(
+          isGeo
+              ? 'رسالة بمكان${label != null ? ': $label' : ''} (${radius ?? '?'} م)'
+              : 'كبسولة زمنية — ${unlockAt == null ? '' : Fmt.chatListTime(unlockAt!)} ${unlockAt == null ? '' : Fmt.time(unlockAt!)}',
+          style: TextStyle(fontWeight: FontWeight.w700, color: scheme.primary),
+        ),
+      ),
+    ]);
+
+    // اتفتحت (أو أنا اللي باعتها)
+    if (m.payload != null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        header,
+        const SizedBox(height: 6),
+        SelectableText(m.text ?? '', style: const TextStyle(fontSize: 15.5)),
+        if (widget.mine)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(isGeo ? 'هتتفتح عنده لما يوصل المكان' : 'هتتفتح عنده في الميعاد',
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
+          ),
+      ]);
+    }
+
+    // لسه مقفولة
+    final remaining = unlockAt?.difference(DateTime.now().toUtc());
+    final timeReached = !isGeo && remaining != null && remaining.isNegative;
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      header,
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: scheme.surface.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.lock_rounded, size: 18, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Text(
+            isGeo
+                ? 'هتتفتح لما توصل المكان'
+                : (timeReached ? 'جه ميعادها! 🎉' : 'فاضل ${Fmt.countdown(remaining ?? Duration.zero)}'),
+            style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+          ),
+        ]),
+      ),
+      if (isGeo || timeReached) ...[
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 38)),
+          onPressed: _busy ? null : _unlock,
+          icon: _busy
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(isGeo ? Icons.my_location_rounded : Icons.lock_open_rounded, size: 18),
+          label: Text(isGeo ? 'أنا وصلت — افتحها' : 'افتحها'),
+        ),
+      ],
+    ]);
+  }
+}

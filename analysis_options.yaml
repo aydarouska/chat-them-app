@@ -1,0 +1,22 @@
+# قواعد التحليل: بنستخدم قواعد Flutter الرسمية + شوية قواعد زيادة للجودة
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+  errors:
+    # Flutter 3.47+ بينصح بـ package:material_ui، بس إحنا بنستخدم flutter/material
+    # علشان المشروع يشتغل على نسخ Flutter الأقدم كمان
+    deprecated_member_use: ignore
+
+linter:
+  rules:
+    prefer_const_constructors: true
+    prefer_final_locals: true
+    avoid_print: true
+    require_trailing_commas: false
+
+formatter:
+  page_width: 120

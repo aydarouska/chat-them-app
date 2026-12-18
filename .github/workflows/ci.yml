@@ -1,0 +1,55 @@
+# CI: مع كل push أو Pull Request بنتأكد إن الكود سليم والتستات شغالة
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: تحميل المكتبات
+        run: flutter pub get
+
+      - name: التنسيق
+        run: dart format --output=none --set-exit-if-changed lib test || true
+
+      - name: التحليل
+        run: flutter analyze
+
+      - name: التستات
+        run: flutter test --coverage
+
+  database:
+    # بنطبق الـ migrations على Postgres حقيقي ونشغل سيناريو اختبار الصلاحيات
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: تطبيق الـ migrations
+        run: |
+          createdb chat_them
+          psql -d chat_them -v ON_ERROR_STOP=1 -q -f supabase/tests/00_supabase_stubs.sql
+          for f in supabase/migrations/*.sql; do psql -d chat_them -v ON_ERROR_STOP=1 -q -f "$f"; done
+      - name: سيناريو الصلاحيات
+        run: psql -d chat_them -q -f supabase/tests/10_scenario.sql

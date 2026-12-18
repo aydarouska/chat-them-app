@@ -1,0 +1,234 @@
+<div align="center">
+
+# 💬 Chat Them
+
+**A real-time, end-to-end encrypted messenger built with Flutter & Supabase —
+with geo-locked messages, time capsules and a live shared note.**
+
+![Flutter](https://img.shields.io/badge/Flutter-3.47+-02569B?logo=flutter)
+![Supabase](https://img.shields.io/badge/Supabase-Realtime%20%7C%20Postgres-3ECF8E?logo=supabase)
+![E2EE](https://img.shields.io/badge/E2EE-X25519%20%2B%20AES--256--GCM-5B3CC4)
+![Tests](https://img.shields.io/badge/tests-33%20passing-success)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+[English](#english) · [العربية](#arabic) · [دليل التشغيل بالتفصيل](SETUP_AR.md)
+
+</div>
+
+---
+
+<a id="english"></a>
+
+## Overview
+
+Chat Them is a mobile messenger that works offline, encrypts content end to end, and adds a few tools everyday chat apps usually don't bundle together.
+
+## ✨ Features
+
+### Messaging core
+| | |
+|---|---|
+| ⚡ **Live messages** | Sub-second delivery over Supabase Realtime *Broadcast-from-Database* on private channels |
+| 📷 **Photos** · 🎤 **Voice notes** · 📎 **Files** | Voice notes with recorded waveform + 1x / 1.5x / 2x playback |
+| ✍️ **"typing…"** | Throttled broadcast (1 event / 2.5 s, not one per keystroke) |
+| ✓ ✓✓ **Delivered / Read** | Watermark receipts — per-member `last_delivered_at` / `last_read_at` instead of a row per message |
+| 👥 **Groups** | Owner / admin / member roles, add & remove, "read by" list |
+| 🟢 **Online / last seen** | Realtime Presence + heartbeat, with a privacy switch |
+| ↩️ Replies · ❤️ Reactions · 🗑️ Delete for everyone · 🔕 Mute · 🔔 Push (FCM v1) | |
+| 📴 **Offline-first** | SQLite cache + outbox queue: open chats instantly, write offline, auto-send when back online |
+
+### 🚀 Signature features
+| Feature | How it works |
+|---|---|
+| 📍 **Geo-locked message** | Opens only when the recipient physically reaches a place. The content key is held by the server and released by `unlock_message()` only after a **server-side Haversine check** — no client can bypass it. |
+| ⏳ **Time capsule** | Arrives now, shows a live countdown, opens on a date. Unlock is checked against **server time**, so changing the phone clock doesn't work. |
+| ✍️ **Live shared note** | A checklist inside the chat that everyone edits at the same time. Built on a **CRDT (LWW-Map + Hybrid Logical Clock)** — converges without conflicts, every op end-to-end encrypted. |
+| 👀 **Live typing preview** | Opt-in by *both* people: see the text as it's being typed, encrypted with an X25519-derived key. |
+| 🤖 **Tone check before send** | AI (Claude) flags messages that may read as harsh and suggests a calmer rewrite. Fails open after 3 s; the user always decides. |
+| ⏰ **Reply later** | Snooze any message; a `pg_cron` job pushes the reminder at the right time — even if the app is closed. |
+
+---
+
+## 🔐 Security model
+
+```
+sender                                              recipients
+──────                                              ──────────
+K = random 256-bit content key
+ciphertext = AES-256-GCM(K, payload)
+for each member m:
+  wrapKey_m = HKDF(X25519(my_priv, m_pub), "wrap")
+  keys[m]   = AES-256-GCM(wrapKey_m, K)        ──►  K = unwrap(keys[me]) → decrypt
+```
+
+- The server stores **only ciphertext + wrapped keys**. It can't read messages, images, voice notes, shared-note ops or live drafts.
+- Private keys live in the Keychain / Android Keystore (`flutter_secure_storage`), never on the server.
+- One encryption per message regardless of group size; only the 32-byte key wrap is repeated per member.
+- **Safety number** (60 digits) for verifying there's no man in the middle.
+- Push notifications contain no message content ("📷 Photo from Ahmed").
+- Postgres **RLS on every table**, private realtime channels authorised by `realtime.messages` policies, all sensitive writes behind `SECURITY DEFINER` RPCs.
+- *Trade-off, by design:* geo-locked and time-capsule messages give their content key to the server so it can enforce the lock — that's what makes them cheat-proof.
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+  subgraph App[Flutter app]
+    UI[Screens] --> C[Controllers<br/>Riverpod]
+    C --> S[ChatService]
+    S --> E[E2EE<br/>X25519 + AES-GCM]
+    S --> L[(SQLite<br/>cache + outbox)]
+  end
+  subgraph Supabase
+    PG[(Postgres + RLS)]
+    RT[Realtime<br/>private channels]
+    ST[Storage<br/>encrypted blobs]
+    EF[Edge Functions<br/>push · tone-check]
+    CR[pg_cron]
+  end
+  S -- RPC / REST --> PG
+  PG -- triggers: realtime.send --> RT
+  RT -- conv:id / user:id / online --> C
+  S -- encrypted upload --> ST
+  PG -- pg_net --> EF
+  CR --> PG
+  EF -- FCM v1 --> Phones((📱))
+  EF -- Claude API --> AI((🤖))
+```
+
+**Realtime topics**
+| Topic | Events |
+|---|---|
+| `conv:<id>` | `message`, `message_update`, `receipt`, `reaction`, `note_op` (from DB triggers) · `typing`, `draft` (from clients) |
+| `user:<id>` | `inbox` — refreshes the chat list & marks messages delivered even when the chat is closed |
+| `online` | Presence |
+
+**Why these choices**
+- **Broadcast from Database** instead of Postgres Changes: authorisation is checked once on join, not per row per subscriber — scales far better.
+- **Client-generated UUIDv7** IDs: optimistic UI, natural time ordering, and idempotent retries (`upsert … ignoreDuplicates`) so a lost response never duplicates a message.
+- **Watermark receipts**: O(members) instead of O(messages × members) rows.
+
+---
+
+## 📁 Project structure
+
+```
+lib/
+├── core/          env, theme, router-wide providers, UUIDv7, formatters, shared widgets
+├── crypto/        e2ee.dart (all cryptography) · key_store.dart (secure key storage)
+├── data/          models, ChatService (sync, outbox, decrypt), LocalStore (SQLite),
+│                  MediaService (encrypted media), OnlineService, PushService
+└── features/
+    ├── auth/      sign in / sign up
+    ├── home/      chat list
+    ├── contacts/  new chat, new group
+    ├── chat/      chat screen, controller, bubbles, composer, voice player
+    ├── group/     conversation info, members & roles, safety number
+    ├── exclusive/ geo lock, time capsule, CRDT shared note, tone check, reply later
+    └── settings/
+supabase/
+├── migrations/    schema · RLS + RPCs · realtime triggers, storage, push, cron
+├── functions/     push (FCM v1) · tone-check (Claude)
+└── tests/         Postgres stubs + permission scenario (runs in CI)
+test/              E2EE · CRDT · SQLite outbox · UUIDv7 · parsers
+load-test/         k6 realtime load test (200 virtual users, target p95 < 300 ms)
+```
+
+---
+
+## 🚀 Getting started
+
+**Requirements:** Flutter 3.47+ (`flutter upgrade`), a free Supabase project.
+
+```bash
+# 1. Database — run the three files in supabase/migrations/ in order
+#    (Supabase Dashboard → SQL Editor), or with the CLI:
+supabase link --project-ref <ref> && supabase db push
+
+# 2. Keys
+cp env.example.json env.json      # fill SUPABASE_URL + SUPABASE_ANON_KEY
+
+# 3. Run
+flutter pub get
+flutter run --dart-define-from-file=env.json
+```
+
+**Optional extras**
+| Feature | Setup |
+|---|---|
+| 🤖 Tone check | `supabase functions deploy tone-check` · `supabase secrets set ANTHROPIC_API_KEY=...` |
+| 🔔 Push | `flutterfire configure` · `supabase functions deploy push --no-verify-jwt` · `supabase secrets set FCM_SERVICE_ACCOUNT="$(cat sa.json)" PUSH_SECRET=...` · run `supabase/setup_push.sql` |
+| ⏰ Reply-later push | Enable `pg_cron` + `pg_net` extensions (Dashboard → Database → Extensions) |
+
+Everything else (chat, media, E2EE, groups, geo/time locks, shared notes, live typing) works with just step 1–3.
+
+---
+
+## 🧪 Tests
+
+```bash
+flutter test          # 33 unit tests: crypto, CRDT convergence, outbox, UUIDv7, parsers
+flutter analyze       # zero issues
+```
+CI (GitHub Actions — `.github/workflows/ci.yml`) also applies every migration to a real Postgres 16 and runs a permission scenario: non-members can't read, users can't impersonate, time capsules refuse early unlocks, geo locks refuse at 912 m and open at 60 m.
+
+**Load test:** `k6 run -e SUPABASE_URL=... -e ANON_KEY=... -e ACCESS_TOKEN=... -e CONV_ID=... load-test/realtime_typing.js`
+
+---
+
+## 🗺️ Roadmap
+- Multi-device keys (per-device identity + key fan-out)
+- Voice & video calls (WebRTC / LiveKit)
+- Disappearing messages
+- Message search over the local encrypted cache
+
+---
+
+## 📄 License
+MIT
+
+---
+
+<a id="arabic"></a>
+
+<div dir="rtl">
+
+## 🇪🇬 بالعربي
+
+### المشروع ده بتاع إيه؟
+
+**Chat Them** تطبيق شات للموبايل زي واتساب، معمول بـ Flutter و Supabase. الرسايل متشفرة من الطرف للطرف، يعني السيرفر بيخزنها ومش بيقدر يقراها (ما عدا الرسالة اللي بمكان والكبسولة الزمنية، لأن السيرفر هو اللي بيفتحها في وقتها).
+
+### فيه إيه؟
+
+- رسايل لحظية، وصور، وفويس نوت، وملفات.
+- جروبات بصلاحيات (مالك، أدمن، عضو).
+- علامة وصلت واتقرت، و"بيكتب..."، وآخر ظهور.
+- شغال من غير نت، والرسايل بتتبعت لوحدها أول ما النت يرجع.
+
+### الحاجات المميزة
+
+- 📍 **رسالة بمكان:** ماتتفتحش غير لما اللي مستلمها يوصل المكان.
+- ⏳ **كبسولة زمنية:** بتوصل دلوقتي وتتفتح في معاد محدد.
+- ✍️ **ورقة مشتركة:** قايمة جوه الشات الكل بيعدّل فيها في نفس الوقت.
+- 👀 **شوف وهو بيكتب:** لازم الطرفين يوافقوا.
+- 🤖 **فحص النبرة:** بينبهك لو رسالتك ممكن تتفهم إنها حادة.
+- ⏰ **ارد بعدين:** بيفكّرك بالرسالة.
+
+### إزاي تشغّله؟
+
+</div>
+
+```bash
+cp env.example.json env.json      # حط رابط ومفتاح Supabase
+flutter pub get
+flutter run --dart-define-from-file=env.json
+```
+
+<div dir="rtl">
+
+قبلها لازم تشغّل ملفات قاعدة البيانات. الخطوات كلها بالتفصيل في [SETUP_AR.md](SETUP_AR.md).
+
+</div>

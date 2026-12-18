@@ -1,0 +1,118 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/providers.dart';
+import '../../core/widgets.dart';
+import '../../data/models.dart';
+
+/// إنشاء جروب: اسم + اختيار أعضاء
+class NewGroupScreen extends ConsumerStatefulWidget {
+  const NewGroupScreen({super.key});
+
+  @override
+  ConsumerState<NewGroupScreen> createState() => _NewGroupScreenState();
+}
+
+class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
+  final _title = TextEditingController();
+  final Map<String, Profile> _selected = {};
+  List<Profile> _results = [];
+  Timer? _debounce;
+  bool _busy = false;
+
+  void _onQuery(String q) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
+      final r = await ref.read(chatServiceProvider).searchUsers(q);
+      if (mounted) setState(() => _results = r);
+    });
+  }
+
+  Future<void> _create() async {
+    if (_title.text.trim().isEmpty || _selected.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('اكتب اسم الجروب واختار عضو واحد على الأقل')));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final id = await ref.read(chatServiceProvider).createGroup(_title.text.trim(), _selected.keys.toList());
+      if (mounted) context.pushReplacement('/chat/$id');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('جروب جديد')),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: TextField(
+            controller: _title,
+            decoration: const InputDecoration(hintText: 'اسم الجروب', prefixIcon: Icon(Icons.groups_rounded)),
+          ),
+        ),
+        if (_selected.isNotEmpty)
+          SizedBox(
+            height: 56,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                for (final p in _selected.values)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: InputChip(
+                      avatar: Avatar(name: p.name, url: p.avatarUrl, radius: 12),
+                      label: Text(p.name),
+                      onDeleted: () => setState(() => _selected.remove(p.id)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: TextField(
+            onChanged: _onQuery,
+            decoration: const InputDecoration(hintText: 'ضيف أعضاء', prefixIcon: Icon(Icons.person_add_alt)),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: _results.length,
+            itemBuilder: (_, i) {
+              final p = _results[i];
+              final picked = _selected.containsKey(p.id);
+              return CheckboxListTile(
+                value: picked,
+                secondary: Avatar(name: p.name, url: p.avatarUrl),
+                title: Text(p.name),
+                subtitle: Text('@${p.username}'),
+                onChanged: (_) => setState(() => picked ? _selected.remove(p.id) : _selected[p.id] = p),
+              );
+            },
+          ),
+        ),
+      ]),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _busy ? null : _create,
+        icon: const Icon(Icons.check_rounded),
+        label: Text('اعمل الجروب (${_selected.length})'),
+      ),
+    );
+  }
+}

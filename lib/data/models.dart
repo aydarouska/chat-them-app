@@ -1,0 +1,255 @@
+import 'dart:typed_data';
+
+/// =====================================================================
+/// الموديلات — شكل البيانات جوه التطبيق
+/// كل موديل فيه fromJson بيقرا صف الداتابيز زي ما Supabase بيرجعه
+/// =====================================================================
+
+DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String).toUtc();
+
+class Profile {
+  const Profile({
+    required this.id,
+    required this.username,
+    required this.displayName,
+    this.about = '',
+    this.avatarUrl,
+    this.publicKey,
+    this.lastSeenAt,
+    this.showLastSeen = true,
+  });
+
+  final String id;
+  final String username;
+  final String displayName;
+  final String about;
+  final String? avatarUrl;
+  final String? publicKey;
+  final DateTime? lastSeenAt;
+  final bool showLastSeen;
+
+  /// الاسم اللي بيظهر: الاسم المعروض، ولو فاضي اسم المستخدم
+  String get name => displayName.trim().isEmpty ? username : displayName;
+
+  /// أول حرف للأفاتار لو مفيش صورة
+  String get initial => name.isEmpty ? '?' : name.characters.first.toUpperCase();
+
+  factory Profile.fromJson(Map<String, dynamic> j) => Profile(
+        id: j['id'] as String,
+        username: j['username'] as String? ?? '',
+        displayName: j['display_name'] as String? ?? '',
+        about: j['about'] as String? ?? '',
+        avatarUrl: j['avatar_url'] as String?,
+        publicKey: j['public_key'] as String?,
+        lastSeenAt: _date(j['last_seen_at']),
+        showLastSeen: j['show_last_seen'] as bool? ?? true,
+      );
+}
+
+/// امتداد صغير علشان نجيب أول "حرف" صح حتى مع الإيموجي والعربي
+extension on String {
+  Iterable<String> get characters => runes.map(String.fromCharCode);
+}
+
+class Member {
+  const Member({
+    required this.userId,
+    required this.role,
+    required this.lastDeliveredAt,
+    required this.lastReadAt,
+    this.mutedUntil,
+    this.liveTypingOptIn = false,
+  });
+
+  final String userId;
+  final String role;
+  final DateTime lastDeliveredAt;
+  final DateTime lastReadAt;
+  final DateTime? mutedUntil;
+  final bool liveTypingOptIn;
+
+  bool get isAdmin => role == 'owner' || role == 'admin';
+  bool get isMuted => mutedUntil != null && mutedUntil!.isAfter(DateTime.now().toUtc());
+
+  factory Member.fromJson(Map<String, dynamic> j) => Member(
+        userId: j['user_id'] as String,
+        role: j['role'] as String? ?? 'member',
+        lastDeliveredAt: _date(j['last_delivered_at']) ?? DateTime.utc(1970),
+        lastReadAt: _date(j['last_read_at']) ?? DateTime.utc(1970),
+        mutedUntil: _date(j['muted_until']),
+        liveTypingOptIn: j['live_typing_opt_in'] as bool? ?? false,
+      );
+
+  /// نسخة معدلة (بنستخدمها لما توصل علامة قراءة لايف)
+  Member copyWith({DateTime? lastDeliveredAt, DateTime? lastReadAt, bool? liveTypingOptIn}) => Member(
+        userId: userId,
+        role: role,
+        lastDeliveredAt: lastDeliveredAt ?? this.lastDeliveredAt,
+        lastReadAt: lastReadAt ?? this.lastReadAt,
+        mutedUntil: mutedUntil,
+        liveTypingOptIn: liveTypingOptIn ?? this.liveTypingOptIn,
+      );
+}
+
+/// أنواع الرسايل — نفس القيم اللي في الداتابيز
+enum MessageKind {
+  text,
+  image,
+  voice,
+  file,
+  geoLocked('geo_locked'),
+  timeCapsule('time_capsule'),
+  sharedNote('shared_note'),
+  system;
+
+  const MessageKind([this._db]);
+  final String? _db;
+
+  String get db => _db ?? name;
+
+  static MessageKind parse(String v) => MessageKind.values.firstWhere((k) => k.db == v, orElse: () => MessageKind.text);
+
+  bool get isLocked => this == geoLocked || this == timeCapsule;
+}
+
+/// حالة الرسالة من ناحية المرسل
+enum DeliveryStatus { pending, failed, sent, delivered, read }
+
+class ChatMessage {
+  ChatMessage({
+    required this.id,
+    required this.conversationId,
+    required this.senderId,
+    required this.kind,
+    required this.createdAt,
+    this.ciphertext,
+    this.keys = const {},
+    this.payload,
+    this.contentKey,
+    this.mediaPath,
+    this.mediaMeta = const {},
+    this.lockInfo,
+    this.replyTo,
+    this.deletedAt,
+    this.isLocal = false,
+    this.failed = false,
+  });
+
+  final String id;
+  final String conversationId;
+  final String senderId;
+  final MessageKind kind;
+  final DateTime createdAt;
+  final String? ciphertext;
+  final Map<String, dynamic> keys;
+
+  /// المحتوى بعد فك التشفير (null = لسه مقفول أو مش متشفر ليا)
+  Map<String, dynamic>? payload;
+
+  /// مفتاح المحتوى بعد فكه — محتاجينه لفك الميديا وعمليات الورقة المشتركة
+  Uint8List? contentKey;
+
+  final String? mediaPath;
+  final Map<String, dynamic> mediaMeta;
+  final Map<String, dynamic>? lockInfo;
+  final String? replyTo;
+  final DateTime? deletedAt;
+
+  /// true = لسه في الطابور ماوصلتش السيرفر
+  bool isLocal;
+  bool failed;
+
+  bool get isDeleted => deletedAt != null;
+  String? get text => payload?['t'] as String?;
+
+  /// صف الداتابيز (علشان نخزنه في الكاش أو نبعته)
+  Map<String, dynamic> toRow() => {
+        'id': id,
+        'conversation_id': conversationId,
+        'sender_id': senderId,
+        'kind': kind.db,
+        'ciphertext': ciphertext,
+        'keys': keys,
+        'media_path': mediaPath,
+        'media_meta': mediaMeta,
+        'lock_info': lockInfo,
+        'reply_to': replyTo,
+        'created_at': createdAt.toIso8601String(),
+        'deleted_at': deletedAt?.toIso8601String(),
+      };
+
+  factory ChatMessage.fromRow(Map<String, dynamic> j) => ChatMessage(
+        id: j['id'] as String,
+        conversationId: j['conversation_id'] as String,
+        senderId: j['sender_id'] as String,
+        kind: MessageKind.parse(j['kind'] as String),
+        createdAt: _date(j['created_at']) ?? DateTime.now().toUtc(),
+        ciphertext: j['ciphertext'] as String?,
+        keys: Map<String, dynamic>.from(j['keys'] as Map? ?? const {}),
+        mediaPath: j['media_path'] as String?,
+        mediaMeta: Map<String, dynamic>.from(j['media_meta'] as Map? ?? const {}),
+        lockInfo: j['lock_info'] == null ? null : Map<String, dynamic>.from(j['lock_info'] as Map),
+        replyTo: j['reply_to'] as String?,
+        deletedAt: _date(j['deleted_at']),
+      );
+
+  /// معاينة قصيرة للرسالة (لقايمة الشاتات والرد)
+  String preview() {
+    if (isDeleted) return '🚫 الرسالة دي اتحذفت';
+    switch (kind) {
+      case MessageKind.text:
+        return text ?? '🔒 رسالة مشفرة';
+      case MessageKind.image:
+        final c = payload?['caption'] as String?;
+        return '📷 ${c == null || c.isEmpty ? 'صورة' : c}';
+      case MessageKind.voice:
+        return '🎤 رسالة صوتية';
+      case MessageKind.file:
+        return '📎 ${payload?['name'] ?? 'ملف'}';
+      case MessageKind.geoLocked:
+        return '📍 رسالة مقفولة بمكان';
+      case MessageKind.timeCapsule:
+        return '⏳ كبسولة زمنية';
+      case MessageKind.sharedNote:
+        return '✍️ ${payload?['title'] ?? 'ورقة مشتركة'}';
+      case MessageKind.system:
+        return text ?? '';
+    }
+  }
+}
+
+class ConversationSummary {
+  ConversationSummary({
+    required this.id,
+    required this.kind,
+    this.title,
+    this.avatarUrl,
+    this.lastMessageAt,
+    this.lastMessage,
+    required this.members,
+    required this.profiles,
+    this.unread = 0,
+  });
+
+  final String id;
+  final String kind;
+  final String? title;
+  final String? avatarUrl;
+  final DateTime? lastMessageAt;
+  ChatMessage? lastMessage;
+  final List<Member> members;
+  final Map<String, Profile> profiles;
+  int unread;
+
+  bool get isGroup => kind == 'group';
+
+  /// الطرف التاني في الشات الفردي
+  Profile? other(String myId) {
+    for (final m in members) {
+      if (m.userId != myId) return profiles[m.userId];
+    }
+    return null;
+  }
+
+  String displayTitle(String myId) => isGroup ? (title ?? 'جروب') : (other(myId)?.name ?? 'محادثة');
+}
