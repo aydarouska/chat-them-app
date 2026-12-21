@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat Them — Live Demo</title>
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#5b3cc4; --bg:#fafafa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+  main { max-width:880px; margin:0 auto; padding:48px 20px 64px; }
+  h1 { font-size:2rem; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 32px; }
+  .en { direction:ltr; text-align:left; display:block; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:8px; }
+  .card h2 { font-size:1.15rem; margin:0; }
+  .card p { margin:0; color:var(--muted); font-size:.95rem; flex:1; }
+  .btn { display:inline-block; text-align:center; background:var(--accent); color:#fff; text-decoration:none; padding:10px 14px; border-radius:8px; font-weight:600; }
+  .btn.alt { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-top:8px; }
+  td,th { padding:10px 12px; border-bottom:1px solid var(--line); text-align:start; font-size:.95rem; }
+  code { direction:ltr; unicode-bidi:embed; background:#f0f1f3; padding:1px 6px; border-radius:4px; }
+  h3 { margin:36px 0 8px; }
+  ul { margin:8px 0; padding-inline-start:20px; color:var(--muted); }
+  .note { color:var(--muted); font-size:.9rem; }
+  .warn { background:#fff7e6; border:1px solid #f3d9a4; border-radius:8px; padding:10px 14px; font-size:.9rem; margin-top:16px; }
+  footer { margin-top:40px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>💬 Chat Them — شات متشفر لحظي</h1>
+  <p class="sub">شات زي واتساب بتشفير طرف لطرف، شغال من غير نت، وفيه ميزات مش موجودة في غيره: رسالة بتتفتح في مكان معين، كبسولة زمنية، وورقة مشتركة لايف. Flutter + Supabase.
+  <span class="en">Real-time, end-to-end encrypted messenger with offline support, geo-locked messages, time capsules and a live shared note.</span></p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>📱 تطبيق أندرويد</h2>
+      <p>التطبيق كامل على الموبايل: رسايل وصور وفويس نوت وجروبات والميزات الحصرية.</p>
+      <a class="btn" href="download/chat-them.apk">تحميل APK</a>
+    </div>
+    <div class="card">
+      <h2>🖥️ نسخة الويب</h2>
+      <p>نفس التطبيق من المتصفح من غير تسطيب. أسهل طريقة تجرّب بيها الشات بين حسابين.</p>
+      <a class="btn" href="app/">افتح التطبيق</a>
+    </div>
+  </div>
+
+  <h3>حسابات التجربة · Demo accounts</h3>
+  <table>
+    <tr><th>الحساب</th><th>الإيميل</th><th>الباسورد</th></tr>
+    <tr><td>أحمد</td><td><code>ahmed@demo.app</code></td><td><code>Demo@12345</code></td></tr>
+    <tr><td>سارة</td><td><code>sara@demo.app</code></td><td><code>Demo@12345</code></td></tr>
+  </table>
+  <p class="note">وفي شاشة الدخول زرارين "جرّب كـ أحمد" و"جرّب كـ سارة" بيدخلوك بضغطة واحدة.</p>
+
+  <h3>جرّب السيناريو</h3>
+  <ul>
+    <li>افتح أحمد على الموبايل، وسارة في المتصفح (أو في نافذة تانية).</li>
+    <li>ابعت رسالة وشوف "بيكتب..." والعلامات ✓✓ بتتحول للأزرق لحظة ما الطرف التاني يقرا.</li>
+    <li>من زرار ➕ جرّب "كبسولة زمنية" بعد دقيقة، أو "ورقة مشتركة" واكتبوا فيها الاتنين في نفس الوقت.</li>
+  </ul>
+  <div class="warn">⚠️ السيرفر على الخطة المجانية وممكن يكون واقف. لو الدخول ما اشتغلش، تواصل معايا وأنا أشغّله.
+  <span class="en">The demo backend may be paused on the free plan. If login fails, get in touch and I'll switch it on.</span></div>
+  <p class="note">لتسطيب الـ APK على أندرويد: افتح الملف بعد التحميل ووافق على "التثبيت من مصادر غير معروفة".</p>
+
+  <footer>
+    <a class="btn alt" href="https://github.com/aydarouska/chat-them-app">الكود على GitHub</a>
+  </footer>
+</main>
+</body>
+</html>
