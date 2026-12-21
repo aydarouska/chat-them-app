@@ -23,9 +23,9 @@ with geo-locked messages, time capsules and a live shared note.**
 
 | | |
 |---|---|
-| 🌐 **Demo page** | **[aydarouska.github.io/chat-them](https://aydarouska.github.io/chat-them/)** |
-| 🖥️ Web version | [Open in the browser](https://aydarouska.github.io/chat-them/app/) |
-| 📱 Android app | [Download APK](https://aydarouska.github.io/chat-them/download/chat-them.apk) |
+| 🌐 **Demo page** | **[aydarouska.github.io/chat-them-app](https://aydarouska.github.io/chat-them-app/)** |
+| 🖥️ Web version | [Open in the browser](https://aydarouska.github.io/chat-them-app/app/) |
+| 📱 Android app | [Download APK](https://aydarouska.github.io/chat-them-app/download/chat-them.apk) |
 
 Demo accounts (password `Demo@12345`): `ahmed@demo.app` · `sara@demo.app`. The login screen has one-tap **Try as Ahmed / Try as Sara** buttons — open one on your phone and the other in the browser, and chat between them live.
 
@@ -211,9 +211,9 @@ All rights reserved. The code is public for portfolio and evaluation purposes on
 
 ### جرّبه أونلاين
 
-- **صفحة التجربة:** [aydarouska.github.io/chat-them](https://aydarouska.github.io/chat-them/)
-- **نسخة الويب:** [افتحها من المتصفح](https://aydarouska.github.io/chat-them/app/)
-- **تطبيق أندرويد:** [حمّل الـ APK](https://aydarouska.github.io/chat-them/download/chat-them.apk)
+- **صفحة التجربة:** [aydarouska.github.io/chat-them-app](https://aydarouska.github.io/chat-them-app/)
+- **نسخة الويب:** [افتحها من المتصفح](https://aydarouska.github.io/chat-them-app/app/)
+- **تطبيق أندرويد:** [حمّل الـ APK](https://aydarouska.github.io/chat-them-app/download/chat-them.apk)
 - **حسابات التجربة** (الباسورد `Demo@12345`): `ahmed@demo.app` و `sara@demo.app`. وفي شاشة الدخول زرارين تدخل بيهم بضغطة واحدة. افتح حساب على الموبايل والتاني من المتصفح واتكلم بينهم لايف.
 - السيرفر على الخطة المجانية لـ Supabase وممكن يكون واقف. لو الدخول ما اشتغلش، كلمني وأنا أشغّله.
 
