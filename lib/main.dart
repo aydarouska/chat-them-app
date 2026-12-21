@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
@@ -23,7 +25,12 @@ Future<void> main() async {
   }
 
   await Supabase.initialize(url: Env.supabaseUrl, anonKey: Env.supabaseAnonKey);
-  final local = await LocalStore.open();
+  // على الويب (نسخة التجربة في البورتفوليو) مفيش SQLite جوه المتصفح،
+  // فبنستخدم نسخة SQLite متحولة لـ WebAssembly (ملفي sqlite3.wasm و sqflite_sw.js في فولدر web)
+  // ونديها اسم ملف بس من غير مسار، لأن المتصفح مالوش فولدرات
+  final local = kIsWeb
+      ? await LocalStore.open(path: 'chat_them.db', factory: databaseFactoryFfiWeb)
+      : await LocalStore.open();
 
   runApp(ProviderScope(
     overrides: [localStoreProvider.overrideWithValue(local)],

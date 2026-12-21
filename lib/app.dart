@@ -91,6 +91,17 @@ class ChatThemApp extends ConsumerWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
+      // التطبيق متصمم للموبايل، فعلى شاشة الكمبيوتر (نسخة الويب) بنخليه بعرض موبايل في النص
+      // بدل ما الشات يتمط على الشاشة كلها. على الموبايل نفسه العرض أصلاً أقل من 480 فمفيش تأثير.
+      builder: (context, child) => ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: child,
+          ),
+        ),
+      ),
       // التطبيق عربي من اليمين للشمال
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],

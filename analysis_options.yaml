@@ -6,6 +6,7 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+    - web/**
   errors:
     # Flutter 3.47+ بينصح بـ package:material_ui، بس إحنا بنستخدم flutter/material
     # علشان المشروع يشتغل على نسخ Flutter الأقدم كمان

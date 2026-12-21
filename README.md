@@ -9,7 +9,7 @@ with geo-locked messages, time capsules and a live shared note.**
 ![Supabase](https://img.shields.io/badge/Supabase-Realtime%20%7C%20Postgres-3ECF8E?logo=supabase)
 ![E2EE](https://img.shields.io/badge/E2EE-X25519%20%2B%20AES--256--GCM-5B3CC4)
 ![Tests](https://img.shields.io/badge/tests-33%20passing-success)
-![License](https://img.shields.io/badge/license-MIT-blue)
+![License](https://img.shields.io/badge/license-All%20rights%20reserved-lightgrey)
 
 [English](#english) · [العربية](#arabic) · [دليل التشغيل بالتفصيل](SETUP_AR.md)
 
@@ -18,6 +18,18 @@ with geo-locked messages, time capsules and a live shared note.**
 ---
 
 <a id="english"></a>
+
+## 🚀 Live demo
+
+| | |
+|---|---|
+| 🌐 **Demo page** | **[aydarouska.github.io/chat-them](https://aydarouska.github.io/chat-them/)** |
+| 🖥️ Web version | [Open in the browser](https://aydarouska.github.io/chat-them/app/) |
+| 📱 Android app | [Download APK](https://aydarouska.github.io/chat-them/download/chat-them.apk) |
+
+Demo accounts (password `Demo@12345`): `ahmed@demo.app` · `sara@demo.app`. The login screen has one-tap **Try as Ahmed / Try as Sara** buttons — open one on your phone and the other in the browser, and chat between them live.
+
+> The demo backend runs on Supabase's free plan and may be paused. If login fails, it is waiting to be reactivated — contact me and I'll switch it on.
 
 ## Overview
 
@@ -187,7 +199,7 @@ CI (GitHub Actions — `.github/workflows/ci.yml`) also applies every migration 
 ---
 
 ## 📄 License
-MIT
+All rights reserved. The code is public for portfolio and evaluation purposes only; see [LICENSE](LICENSE).
 
 ---
 
@@ -196,6 +208,14 @@ MIT
 <div dir="rtl">
 
 ## 🇪🇬 بالعربي
+
+### جرّبه أونلاين
+
+- **صفحة التجربة:** [aydarouska.github.io/chat-them](https://aydarouska.github.io/chat-them/)
+- **نسخة الويب:** [افتحها من المتصفح](https://aydarouska.github.io/chat-them/app/)
+- **تطبيق أندرويد:** [حمّل الـ APK](https://aydarouska.github.io/chat-them/download/chat-them.apk)
+- **حسابات التجربة** (الباسورد `Demo@12345`): `ahmed@demo.app` و `sara@demo.app`. وفي شاشة الدخول زرارين تدخل بيهم بضغطة واحدة. افتح حساب على الموبايل والتاني من المتصفح واتكلم بينهم لايف.
+- السيرفر على الخطة المجانية لـ Supabase وممكن يكون واقف. لو الدخول ما اشتغلش، كلمني وأنا أشغّله.
 
 ### المشروع ده بتاع إيه؟
 

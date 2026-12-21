@@ -67,6 +67,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     }
   }
 
+  /// دخول بضغطة واحدة بحساب تجريبي — معمول عشان اللي بيجرّب التطبيق من البورتفوليو
+  /// مايحتاجش يعمل حساب ويأكد إيميل. الحسابين (أحمد وسارة) متسجلين في قاعدة البيانات
+  /// بملف supabase/seed_demo.sql، وباسوردهم منشور عمداً في صفحة التجربة والـ README.
+  /// الفكرة: تفتح التطبيق مرتين (مثلاً موبايل + متصفح) وتدخل بحساب في كل واحد وتشات بينهم.
+  Future<void> _demoLogin({required bool second}) async {
+    _email.text = second ? 'sara@demo.app' : 'ahmed@demo.app';
+    _password.text = 'Demo@12345';
+    // لو كان مفتوح على "حساب جديد" نرجّعه لوضع الدخول عشان _submit تعمل signIn مش signUp
+    setState(() => _signUp = false);
+    await _submit();
+  }
+
   /// ترجمة أشهر رسايل الخطأ للمصري
   String _translate(String m) {
     if (m.contains('Invalid login')) return 'الإيميل أو الباسورد غلط';
@@ -168,6 +180,28 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       onPressed: _busy ? null : () => setState(() => _signUp = !_signUp),
                       child: Text(_signUp ? 'عندك حساب؟ ادخل' : 'جديد هنا؟ اعمل حساب'),
                     ),
+                    const SizedBox(height: 8),
+                    const Divider(),
+                    Text('أو جرّب على طول بحساب تجريبي (افتح حساب في جهاز والتاني في جهاز تاني واتكلموا)',
+                        textAlign: TextAlign.center, style: TextStyle(color: scheme.outline)),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _demoLogin(second: false),
+                          icon: const Icon(Icons.person),
+                          label: const Text('جرّب كـ أحمد'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _demoLogin(second: true),
+                          icon: const Icon(Icons.person_outline),
+                          label: const Text('جرّب كـ سارة'),
+                        ),
+                      ),
+                    ]),
                   ],
                 ),
               ),
