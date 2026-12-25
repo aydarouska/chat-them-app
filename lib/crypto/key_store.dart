@@ -39,11 +39,16 @@ class KeyStore {
     _privateKey = priv;
 
     final myPub = await E2ee.publicKeyOf(priv);
-    final row = await _client.from('profiles').select('public_key').eq('id', userId).single();
+    var row = await _client.from('chat_profiles').select('public_key').eq('id', userId).maybeSingle();
+    if (row == null) {
+      // الحساب ده معمول من تطبيق تاني على نفس مشروع Supabase (الحجز) ومالوش بروفايل شات => نعمله واحد
+      await _client.rpc('chat_ensure_profile');
+      row = await _client.from('chat_profiles').select('public_key').eq('id', userId).single();
+    }
     if (row['public_key'] != myPub) {
       // جهاز جديد أو أول مرة => نرفع المفتاح العام
       // ملحوظة: الرسايل القديمة اللي اتشفرت لجهاز تاني مش هتتفك هنا (زي Signal)
-      await _client.from('profiles').update({'public_key': myPub}).eq('id', userId);
+      await _client.from('chat_profiles').update({'public_key': myPub}).eq('id', userId);
     }
   }
 

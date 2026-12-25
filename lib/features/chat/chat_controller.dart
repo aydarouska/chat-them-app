@@ -271,7 +271,7 @@ class ChatController extends ChangeNotifier {
   bool get myLiveTypingOptIn => _me?.liveTypingOptIn ?? false;
 
   Future<void> setLiveTyping(bool enabled) async {
-    await chat.client.rpc('set_live_typing', params: {'p_conversation_id': conversationId, 'p_enabled': enabled});
+    await chat.client.rpc('chat_set_live_typing', params: {'p_conversation_id': conversationId, 'p_enabled': enabled});
     final me = _me;
     if (me != null) members[myId] = me.copyWith(liveTypingOptIn: enabled);
     _notify();

@@ -44,18 +44,18 @@ Deno.serve(async (req) => {
 
 async function handleMessage(messageId: string) {
   const { data: msg } = await admin
-    .from("messages")
+    .from("chat_messages")
     .select("id, conversation_id, sender_id, kind")
     .eq("id", messageId)
     .single();
   if (!msg) return;
 
   const [{ data: sender }, { data: conv }, { data: members }] = await Promise.all([
-    admin.from("profiles").select("display_name").eq("id", msg.sender_id).single(),
-    admin.from("conversations").select("kind, title").eq("id", msg.conversation_id).single(),
+    admin.from("chat_profiles").select("display_name").eq("id", msg.sender_id).single(),
+    admin.from("chat_conversations").select("kind, title").eq("id", msg.conversation_id).single(),
     admin
-      .from("conversation_members")
-      .select("user_id, muted_until, profiles(fcm_token)")
+      .from("chat_conversation_members")
+      .select("user_id, muted_until, chat_profiles(fcm_token)")
       .eq("conversation_id", msg.conversation_id)
       .neq("user_id", msg.sender_id),
   ]);
@@ -70,7 +70,7 @@ async function handleMessage(messageId: string) {
   // نشيل اللي كاتم المحادثة لسه (muted_until في المستقبل) واللي مالوش توكن
   // deno-lint-ignore no-explicit-any
   const tokens: string[] = (members ?? []).flatMap((m: any) => {
-    const token = m.profiles?.fcm_token as string | undefined;
+    const token = m.chat_profiles?.fcm_token as string | undefined;
     const muted = m.muted_until && new Date(m.muted_until).getTime() > now;
     return token && !muted ? [token] : [];
   });
@@ -82,12 +82,12 @@ async function handleMessage(messageId: string) {
 
 async function handleReminder(reminderId: string) {
   const { data: r } = await admin
-    .from("reminders")
-    .select("id, user_id, conversation_id, message_id, profiles(fcm_token)")
+    .from("chat_reminders")
+    .select("id, user_id, conversation_id, message_id, chat_profiles(fcm_token)")
     .eq("id", reminderId)
     .single();
   // deno-lint-ignore no-explicit-any
-  const token = (r as any)?.profiles?.fcm_token;
+  const token = (r as any)?.chat_profiles?.fcm_token;
   if (!r || !token) return;
   await sendFcm(token, "⏰ ارد بعدين", "فيه رسالة كنت عايز ترد عليها", {
     conversation_id: r.conversation_id,
@@ -153,6 +153,6 @@ async function sendFcm(token: string, title: string, body: string, data: Record<
 
   // التوكن مات (المستخدم مسح التطبيق) => نمسحه من البروفايل
   if (res.status === 404 || res.status === 400) {
-    await admin.from("profiles").update({ fcm_token: null }).eq("fcm_token", token);
+    await admin.from("chat_profiles").update({ fcm_token: null }).eq("fcm_token", token);
   }
 }

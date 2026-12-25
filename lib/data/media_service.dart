@@ -19,7 +19,7 @@ class MediaService {
   MediaService(this._client);
 
   final SupabaseClient _client;
-  static const bucket = 'media';
+  static const bucket = 'chat-media';
 
   Directory? _cache;
   Directory? _outbox;

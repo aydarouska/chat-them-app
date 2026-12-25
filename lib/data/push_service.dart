@@ -42,14 +42,14 @@ class PushService {
   Future<void> _saveToken(String token) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return;
-    await _client.from('profiles').update({'fcm_token': token}).eq('id', uid);
+    await _client.from('chat_profiles').update({'fcm_token': token}).eq('id', uid);
   }
 
   /// عند تسجيل الخروج: نمسح التوكن علشان الإشعارات ماتوصلش للموبايل ده
   Future<void> clearToken() async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null || !_ready) return;
-    await _client.from('profiles').update({'fcm_token': null}).eq('id', uid);
+    await _client.from('chat_profiles').update({'fcm_token': null}).eq('id', uid);
     try {
       await FirebaseMessaging.instance.deleteToken();
     } catch (_) {}

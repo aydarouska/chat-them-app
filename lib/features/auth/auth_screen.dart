@@ -40,7 +40,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       if (_signUp) {
         final username = _username.text.trim().toLowerCase();
         final available =
-            await ref.read(supabaseProvider).rpc('username_available', params: {'p_username': username}) as bool;
+            await ref.read(supabaseProvider).rpc('chat_username_available', params: {'p_username': username}) as bool;
         if (!available) {
           _snack('اسم المستخدم ده محجوز، جرب اسم تاني');
           return;
@@ -48,7 +48,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         final res = await auth.signUp(
           email: _email.text.trim(),
           password: _password.text,
-          // البيانات دي بيقراها التريجر handle_new_user ويعمل بيها البروفايل
+          // البيانات دي بيقراها التريجر chat_handle_new_user ويعمل بيها البروفايل
           data: {'username': username, 'display_name': _name.text.trim()},
         );
         if (res.session == null) {

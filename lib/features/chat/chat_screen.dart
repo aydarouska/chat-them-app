@@ -198,7 +198,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       case 'later':
         final at = await showReplyLaterPicker(context);
         if (at == null) return;
-        await ref.read(supabaseProvider).from('reminders').upsert({
+        await ref.read(supabaseProvider).from('chat_reminders').upsert({
           'user_id': c.myId,
           'message_id': m.id,
           'conversation_id': m.conversationId,

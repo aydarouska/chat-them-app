@@ -48,18 +48,18 @@ begin
   -- البروفايلين بيتعملوا لوحدهم من التريجر handle_new_user
 
   -- محادثة فردية بين أحمد وسارة (نفس شكل المفتاح اللي بتعمله create_direct_conversation)
-  insert into public.conversations (kind, direct_key, created_by)
+  insert into public.chat_conversations (kind, direct_key, created_by)
   values ('direct', least(v_ahmed::text, v_sara::text) || ':' || greatest(v_ahmed::text, v_sara::text), v_ahmed)
   on conflict (direct_key) do update set direct_key = excluded.direct_key
   returning id into v_conv;
-  insert into public.conversation_members (conversation_id, user_id) values (v_conv, v_ahmed), (v_conv, v_sara)
+  insert into public.chat_conversation_members (conversation_id, user_id) values (v_conv, v_ahmed), (v_conv, v_sara)
   on conflict do nothing;
 
   -- جروب تجربة، أحمد مالكه وسارة عضو (بنتأكد إنه مش متعمل قبل كده)
-  if not exists (select 1 from public.conversations where kind = 'group' and title = 'فريق التجربة 👋' and created_by = v_ahmed) then
-    insert into public.conversations (kind, title, created_by) values ('group', 'فريق التجربة 👋', v_ahmed)
+  if not exists (select 1 from public.chat_conversations where kind = 'group' and title = 'فريق التجربة 👋' and created_by = v_ahmed) then
+    insert into public.chat_conversations (kind, title, created_by) values ('group', 'فريق التجربة 👋', v_ahmed)
     returning id into v_conv;
-    insert into public.conversation_members (conversation_id, user_id, role)
+    insert into public.chat_conversation_members (conversation_id, user_id, role)
     values (v_conv, v_ahmed, 'owner'), (v_conv, v_sara, 'member');
   end if;
 end $$;

@@ -56,12 +56,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final uid = client.auth.currentUser!.id;
     // اسم ملف جديد كل مرة علشان الكاش القديم مايفضلش يعرض الصورة القديمة
     final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.jpg';
-    await client.storage.from('avatars').uploadBinary(
+    await client.storage.from('chat-avatars').uploadBinary(
           path,
           await x.readAsBytes(),
           fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
         );
-    final url = client.storage.from('avatars').getPublicUrl(path);
+    final url = client.storage.from('chat-avatars').getPublicUrl(path);
     await ref.read(chatServiceProvider).updateMyProfile({'avatar_url': url});
     await _reload();
   }

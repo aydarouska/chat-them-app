@@ -17,7 +17,7 @@
 -- هل المستخدم الحالي يقدر يدخل القناة دي؟
 -- بنستخدم exception علشان لو اسم القناة فيه uuid غلط مايوقعش الاستعلام
 -- ---------------------------------------------------------------------
-create or replace function public.can_access_topic(p_topic text)
+create or replace function public.chat_can_access_topic(p_topic text)
 returns boolean
 language plpgsql
 stable
@@ -33,7 +33,7 @@ begin
   end if;
   if split_part(p_topic, ':', 1) = 'conv' then
     -- split_part(..., 2) = الجزء اللي بعد "conv:" وهو id المحادثة
-    return public.is_member(split_part(p_topic, ':', 2)::uuid);
+    return public.chat_is_member(split_part(p_topic, ':', 2)::uuid);
   end if;
   return false;
 exception when others then
@@ -45,7 +45,7 @@ $$;
 drop policy if exists chat_them_realtime_select on realtime.messages;
 create policy chat_them_realtime_select on realtime.messages
   for select to authenticated
-  using (public.can_access_topic(realtime.topic()));
+  using (public.chat_can_access_topic(realtime.topic()));
 
 -- صلاحية الإرسال من الموبايل (مؤشر الكتابة، المسودة اللايف، التواجد)
 -- ممنوع الموبايل يبعت على قناة user: غير بتاعته، وممنوع يبعت أحداث الرسايل نفسها
@@ -53,7 +53,7 @@ drop policy if exists chat_them_realtime_insert on realtime.messages;
 create policy chat_them_realtime_insert on realtime.messages
   for insert to authenticated
   with check (
-    public.can_access_topic(realtime.topic())
+    public.chat_can_access_topic(realtime.topic())
     and realtime.messages.extension in ('broadcast', 'presence')
   );
 
@@ -61,7 +61,7 @@ create policy chat_them_realtime_insert on realtime.messages
 -- تريجر: لما رسالة جديدة تتسجل => ابعتها لكل اللي فاتحين المحادثة
 -- + نبه كل عضو على قناته الخاصة علشان قايمة الشاتات تتحدث
 -- ---------------------------------------------------------------------
-create or replace function public.broadcast_message()
+create or replace function public.chat_broadcast_message()
 returns trigger
 language plpgsql
 security definer
@@ -75,7 +75,7 @@ begin
 
   if tg_op = 'INSERT' then
     for v_member in
-      select user_id from public.conversation_members where conversation_id = new.conversation_id
+      select user_id from public.chat_conversation_members where conversation_id = new.conversation_id
     loop
       perform realtime.send(
         jsonb_build_object('conversation_id', new.conversation_id, 'message_id', new.id,
@@ -91,13 +91,13 @@ exception when others then
 end;
 $$;
 
-drop trigger if exists messages_broadcast on public.messages;
+drop trigger if exists messages_broadcast on public.chat_messages;
 create trigger messages_broadcast
-  after insert or update on public.messages
-  for each row execute function public.broadcast_message();
+  after insert or update on public.chat_messages
+  for each row execute function public.chat_broadcast_message();
 
 -- تريجر: علامات الوصول/القراءة اتغيرت => ابعتها (علشان الصح الزرقا تظهر لايف)
-create or replace function public.broadcast_receipt()
+create or replace function public.chat_broadcast_receipt()
 returns trigger
 language plpgsql
 security definer
@@ -123,13 +123,13 @@ exception when others then
 end;
 $$;
 
-drop trigger if exists members_broadcast_receipt on public.conversation_members;
+drop trigger if exists members_broadcast_receipt on public.chat_conversation_members;
 create trigger members_broadcast_receipt
-  after update on public.conversation_members
-  for each row execute function public.broadcast_receipt();
+  after update on public.chat_conversation_members
+  for each row execute function public.chat_broadcast_receipt();
 
 -- تريجر: عضو اتضاف => نبهه على قناته علشان الجروب يظهر عنده فورًا
-create or replace function public.broadcast_membership()
+create or replace function public.chat_broadcast_membership()
 returns trigger
 language plpgsql
 security definer
@@ -145,13 +145,13 @@ exception when others then
 end;
 $$;
 
-drop trigger if exists members_broadcast_insert on public.conversation_members;
+drop trigger if exists members_broadcast_insert on public.chat_conversation_members;
 create trigger members_broadcast_insert
-  after insert on public.conversation_members
-  for each row execute function public.broadcast_membership();
+  after insert on public.chat_conversation_members
+  for each row execute function public.chat_broadcast_membership();
 
 -- تريجر: عملية جديدة على الورقة المشتركة
-create or replace function public.broadcast_note_op()
+create or replace function public.chat_broadcast_note_op()
 returns trigger
 language plpgsql
 security definer
@@ -165,25 +165,25 @@ exception when others then
 end;
 $$;
 
-drop trigger if exists note_ops_broadcast on public.note_ops;
+drop trigger if exists note_ops_broadcast on public.chat_note_ops;
 create trigger note_ops_broadcast
-  after insert on public.note_ops
-  for each row execute function public.broadcast_note_op();
+  after insert on public.chat_note_ops
+  for each row execute function public.chat_broadcast_note_op();
 
 -- تريجر: رياكشن اتضاف/اتشال
-create or replace function public.broadcast_reaction()
+create or replace function public.chat_broadcast_reaction()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
 declare
-  v_row  public.reactions;
+  v_row  public.chat_reactions;
   v_conv uuid;
 begin
   -- في الحذف NEW بيبقى فاضي، فبناخد OLD
   if tg_op = 'DELETE' then v_row := old; else v_row := new; end if;
-  select conversation_id into v_conv from public.messages where id = v_row.message_id;
+  select conversation_id into v_conv from public.chat_messages where id = v_row.message_id;
   perform realtime.send(
     jsonb_build_object('op', tg_op, 'message_id', v_row.message_id,
                        'user_id', v_row.user_id, 'emoji', v_row.emoji),
@@ -194,50 +194,50 @@ exception when others then
 end;
 $$;
 
-drop trigger if exists reactions_broadcast on public.reactions;
+drop trigger if exists reactions_broadcast on public.chat_reactions;
 create trigger reactions_broadcast
-  after insert or update or delete on public.reactions
-  for each row execute function public.broadcast_reaction();
+  after insert or update or delete on public.chat_reactions
+  for each row execute function public.chat_broadcast_reaction();
 
 -- ---------------------------------------------------------------------
 -- التخزين: bucket خاص للميديا (الملفات نفسها متشفرة قبل الرفع)
 -- المسار: <conversation_id>/<file_id>
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('media', 'media', false, 52428800)  -- 50 ميجا كحد أقصى للملف
+values ('chat-media', 'chat-media', false, 52428800)  -- 50 ميجا كحد أقصى للملف
 on conflict (id) do nothing;
 
-drop policy if exists media_select on storage.objects;
-create policy media_select on storage.objects
+drop policy if exists chat_media_select on storage.objects;
+create policy chat_media_select on storage.objects
   for select to authenticated
   using (
-    bucket_id = 'media'
+    bucket_id = 'chat-media'
     -- (storage.foldername(name))[1] = أول فولدر في المسار = id المحادثة
-    and public.can_access_topic('conv:' || (storage.foldername(name))[1])
+    and public.chat_can_access_topic('conv:' || (storage.foldername(name))[1])
   );
 
-drop policy if exists media_insert on storage.objects;
-create policy media_insert on storage.objects
+drop policy if exists chat_media_insert on storage.objects;
+create policy chat_media_insert on storage.objects
   for insert to authenticated
   with check (
-    bucket_id = 'media'
-    and public.can_access_topic('conv:' || (storage.foldername(name))[1])
+    bucket_id = 'chat-media'
+    and public.chat_can_access_topic('conv:' || (storage.foldername(name))[1])
   );
 
 -- bucket عام لصور البروفايل
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('avatars', 'avatars', true, 5242880)
+values ('chat-avatars', 'chat-avatars', true, 5242880)
 on conflict (id) do nothing;
 
-drop policy if exists avatars_insert on storage.objects;
-create policy avatars_insert on storage.objects
+drop policy if exists chat_avatars_insert on storage.objects;
+create policy chat_avatars_insert on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+  with check (bucket_id = 'chat-avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
-drop policy if exists avatars_update on storage.objects;
-create policy avatars_update on storage.objects
+drop policy if exists chat_avatars_update on storage.objects;
+create policy chat_avatars_update on storage.objects
   for update to authenticated
-  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+  using (bucket_id = 'chat-avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ---------------------------------------------------------------------
 -- الإشعارات: الداتابيز بتنادي Edge Function اسمها push
@@ -252,15 +252,15 @@ exception when others then
 end $$;
 
 -- دالة مساعدة: نداء دالة الإشعارات
-create or replace function private.call_push(p_body jsonb)
+create or replace function chat_private.call_push(p_body jsonb)
 returns void
 language plpgsql
 security definer
-set search_path = public, private
+set search_path = public, chat_private
 as $$
 declare
-  v_url    text := (select value from private.settings where key = 'push_url');
-  v_secret text := (select value from private.settings where key = 'push_secret');
+  v_url    text := (select value from chat_private.settings where key = 'push_url');
+  v_secret text := (select value from chat_private.settings where key = 'push_secret');
 begin
   -- لو الإعدادات مش موجودة لسه => مفيش إشعارات (من غير ما نوقف أي حاجة)
   if v_url is null or v_secret is null then return; end if;
@@ -274,59 +274,59 @@ exception when others then
 end;
 $$;
 
-create or replace function public.notify_new_message()
+create or replace function public.chat_notify_new_message()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, private
+set search_path = public, chat_private
 as $$
 begin
   if new.kind <> 'system' then
-    perform private.call_push(jsonb_build_object('type', 'message', 'message_id', new.id));
+    perform chat_private.call_push(jsonb_build_object('type', 'message', 'message_id', new.id));
   end if;
   return new;
 end;
 $$;
 
-drop trigger if exists messages_push on public.messages;
+drop trigger if exists messages_push on public.chat_messages;
 create trigger messages_push
-  after insert on public.messages
-  for each row execute function public.notify_new_message();
+  after insert on public.chat_messages
+  for each row execute function public.chat_notify_new_message();
 
 -- ---------------------------------------------------------------------
 -- "ارد بعدين": كل دقيقة نشوف التذكيرات اللي جه وقتها ونبعت إشعار
 -- ---------------------------------------------------------------------
-create or replace function public.dispatch_due_reminders()
+create or replace function public.chat_dispatch_due_reminders()
 returns integer
 language plpgsql
 security definer
-set search_path = public, private
+set search_path = public, chat_private
 as $$
 declare
-  v_row   public.reminders;
+  v_row   public.chat_reminders;
   v_count integer := 0;
 begin
   for v_row in
-    select * from public.reminders
+    select * from public.chat_reminders
     where not notified and not done and remind_at <= now()
     order by remind_at
     limit 500                     -- حد أقصى في الدورة الواحدة علشان منضغطش السيرفر
     for update skip locked        -- لو دورتين اشتغلوا مع بعض محدش ياخد نفس التذكير
   loop
-    perform private.call_push(jsonb_build_object('type', 'reminder', 'reminder_id', v_row.id));
-    update public.reminders set notified = true where id = v_row.id;
+    perform chat_private.call_push(jsonb_build_object('type', 'reminder', 'reminder_id', v_row.id));
+    update public.chat_reminders set notified = true where id = v_row.id;
     v_count := v_count + 1;
   end loop;
   return v_count;
 end;
 $$;
 
-revoke all on function public.dispatch_due_reminders() from public, anon, authenticated;
+revoke all on function public.chat_dispatch_due_reminders() from public, anon, authenticated;
 
 do $$
 begin
   create extension if not exists pg_cron;
-  perform cron.schedule('chat-them-reminders', '* * * * *', 'select public.dispatch_due_reminders();');
+  perform cron.schedule('chat-them-reminders', '* * * * *', 'select public.chat_dispatch_due_reminders();');
 exception when others then
   raise notice 'pg_cron not available — reminders will only show inside the app';
 end $$;

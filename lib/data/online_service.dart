@@ -42,7 +42,7 @@ class OnlineService extends ChangeNotifier {
 
   Future<void> _touch() async {
     try {
-      await _client.rpc('touch_last_seen');
+      await _client.rpc('chat_touch_last_seen');
     } catch (_) {}
   }
 

@@ -81,7 +81,7 @@ class ConversationInfoScreen extends ConsumerWidget {
               ),
             );
             if (choice == null) return;
-            await rpc('set_mute', {
+            await rpc('chat_set_mute', {
               'p_conversation_id': conversationId,
               'p_until': choice == Duration.zero ? null : DateTime.now().toUtc().add(choice).toIso8601String(),
             });
@@ -126,7 +126,7 @@ class ConversationInfoScreen extends ConsumerWidget {
               onTap: () async {
                 final picked = await showDialog<Profile>(context: context, builder: (_) => const _PickUserDialog());
                 if (picked != null) {
-                  await rpc('add_group_members', {
+                  await rpc('chat_add_group_members', {
                     'p_conversation_id': conversationId,
                     'p_member_ids': [picked.id]
                   });
@@ -160,13 +160,13 @@ class ConversationInfoScreen extends ConsumerWidget {
                         ),
                       );
                       if (action == 'role') {
-                        await rpc('set_member_role', {
+                        await rpc('chat_set_member_role', {
                           'p_conversation_id': conversationId,
                           'p_user_id': m.userId,
                           'p_role': m.role == 'admin' ? 'member' : 'admin',
                         });
                       } else if (action == 'remove') {
-                        await rpc('remove_group_member', {'p_conversation_id': conversationId, 'p_user_id': m.userId});
+                        await rpc('chat_remove_group_member', {'p_conversation_id': conversationId, 'p_user_id': m.userId});
                       }
                     },
             ),
@@ -177,7 +177,7 @@ class ConversationInfoScreen extends ConsumerWidget {
               title: const Text('اخرج من الجروب', style: TextStyle(color: Colors.redAccent)),
               onTap: () async {
                 await client
-                    .rpc('remove_group_member', params: {'p_conversation_id': conversationId, 'p_user_id': myId});
+                    .rpc('chat_remove_group_member', params: {'p_conversation_id': conversationId, 'p_user_id': myId});
                 if (context.mounted) context.go('/');
               },
             ),

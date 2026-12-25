@@ -24,10 +24,10 @@ class _Reminder {
 final _remindersProvider = FutureProvider.autoDispose<List<_Reminder>>((ref) async {
   final chat = ref.read(chatServiceProvider);
   final rows =
-      await chat.client.from('reminders').select().eq('user_id', chat.myId).eq('done', false).order('remind_at');
+      await chat.client.from('chat_reminders').select().eq('user_id', chat.myId).eq('done', false).order('remind_at');
   final ids = rows.map((r) => r['message_id'] as String).toList();
   final msgRows =
-      ids.isEmpty ? <Map<String, dynamic>>[] : await chat.client.from('messages').select().inFilter('id', ids);
+      ids.isEmpty ? <Map<String, dynamic>>[] : await chat.client.from('chat_messages').select().inFilter('id', ids);
   final byId = <String, ChatMessage>{};
   for (final r in msgRows) {
     final m = ChatMessage.fromRow(r);
@@ -49,7 +49,7 @@ class ReplyLaterScreen extends ConsumerWidget {
   const ReplyLaterScreen({super.key});
 
   Future<void> _done(WidgetRef ref, String id) async {
-    await ref.read(supabaseProvider).from('reminders').update({'done': true}).eq('id', id);
+    await ref.read(supabaseProvider).from('chat_reminders').update({'done': true}).eq('id', id);
     ref.invalidate(_remindersProvider);
   }
 

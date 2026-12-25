@@ -29,7 +29,7 @@ with geo-locked messages, time capsules and a live shared note.**
 
 Demo accounts (password `Demo@12345`): `ahmed@demo.app` · `sara@demo.app`. The login screen has one-tap **Try as Ahmed / Try as Sara** buttons — open one on your phone and the other in the browser, and chat between them live.
 
-> The demo backend runs on Supabase's free plan and may be paused. If login fails, it is waiting to be reactivated — contact me and I'll switch it on.
+> The demo backend shares one Supabase project with my [booking app](https://github.com/aydarouska/booking-app). Every chat table and function is prefixed with `chat_`, so the two apps stay separate.
 
 ## Overview
 
@@ -155,7 +155,7 @@ load-test/         k6 realtime load test (200 virtual users, target p95 < 300 ms
 **Requirements:** Flutter 3.47+ (`flutter upgrade`), a free Supabase project.
 
 ```bash
-# 1. Database — run the three files in supabase/migrations/ in order
+# 1. Database — run every file in supabase/migrations/ in order
 #    (Supabase Dashboard → SQL Editor), or with the CLI:
 supabase link --project-ref <ref> && supabase db push
 
@@ -215,7 +215,7 @@ All rights reserved. The code is public for portfolio and evaluation purposes on
 - **نسخة الويب:** [افتحها من المتصفح](https://aydarouska.github.io/chat-them-app/app/)
 - **تطبيق أندرويد:** [حمّل الـ APK](https://aydarouska.github.io/chat-them-app/download/chat-them.apk)
 - **حسابات التجربة** (الباسورد `Demo@12345`): `ahmed@demo.app` و `sara@demo.app`. وفي شاشة الدخول زرارين تدخل بيهم بضغطة واحدة. افتح حساب على الموبايل والتاني من المتصفح واتكلم بينهم لايف.
-- السيرفر على الخطة المجانية لـ Supabase وممكن يكون واقف. لو الدخول ما اشتغلش، كلمني وأنا أشغّله.
+- الداتابيز موجودة جوه نفس مشروع Supabase بتاع [تطبيق الحجز](https://github.com/aydarouska/booking-app). كل جداول ودوال الشات بتبدأ بـ `chat_` علشان التطبيقين يفضلوا منفصلين.
 
 ### المشروع ده بتاع إيه؟
 

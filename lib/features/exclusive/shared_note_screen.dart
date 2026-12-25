@@ -51,7 +51,7 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
       // نسمع على الجديد الأول علشان مايفوتناش حاجة وإحنا بنحمل القديم
       _sub = _ctrl.noteOps.where((r) => r['note_id'] == widget.noteId).listen((r) => _ingest(r, key));
 
-      final rows = await _ctrl.chat.client.from('note_ops').select().eq('note_id', widget.noteId).order('id');
+      final rows = await _ctrl.chat.client.from('chat_note_ops').select().eq('note_id', widget.noteId).order('id');
       for (final r in rows) {
         await _ingest(r, key, notify: false);
       }
@@ -90,7 +90,7 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
       });
     }
     try {
-      await _ctrl.chat.client.from('note_ops').insert(rows);
+      await _ctrl.chat.client.from('chat_note_ops').insert(rows);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ماتبعتش: $e')));
     }

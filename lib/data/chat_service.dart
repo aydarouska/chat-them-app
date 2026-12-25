@@ -105,7 +105,7 @@ class ChatService {
   Future<Map<String, Profile>> fetchProfiles(Iterable<String> ids, {bool refresh = false}) async {
     final missing = ids.where((id) => refresh || !_profiles.containsKey(id)).toSet().toList();
     if (missing.isNotEmpty) {
-      final rows = await client.from('profiles').select().inFilter('id', missing);
+      final rows = await client.from('chat_profiles').select().inFilter('id', missing);
       for (final r in rows) {
         final p = Profile.fromJson(r);
         _profiles[p.id] = p;
@@ -122,7 +122,7 @@ class ChatService {
     if (query.length < 2) return [];
     // ilike = بحث من غير ما يفرق بين كابيتال وسمول، و % يعني أي حاجة قبل/بعد
     final rows = await client
-        .from('profiles')
+        .from('chat_profiles')
         .select()
         .or('username.ilike.%$query%,display_name.ilike.%$query%')
         .neq('id', myId)
@@ -135,7 +135,7 @@ class ChatService {
   }
 
   Future<void> updateMyProfile(Map<String, dynamic> values) async {
-    await client.from('profiles').update(values).eq('id', myId);
+    await client.from('chat_profiles').update(values).eq('id', myId);
     await fetchProfiles([myId], refresh: true);
   }
 
@@ -146,13 +146,13 @@ class ChatService {
   Future<List<ConversationSummary>> conversations() async {
     // استعلام واحد بيجيب المحادثات ومعاها الأعضاء (علاقة embedded في PostgREST)
     final rows = await client
-        .from('conversations')
-        .select('*, conversation_members(*)')
+        .from('chat_conversations')
+        .select('*, chat_conversation_members(*)')
         .order('last_message_at', ascending: false, nullsFirst: false);
 
     final memberIds = <String>{};
     for (final r in rows) {
-      for (final m in (r['conversation_members'] as List)) {
+      for (final m in (r['chat_conversation_members'] as List)) {
         memberIds.add(m['user_id'] as String);
       }
     }
@@ -161,13 +161,13 @@ class ChatService {
     // آخر رسالة في كل محادثة (من السيرفر) علشان المعاينة وعدد غير المقروء
     final lastIds = rows.map((r) => r['last_message_id']).whereType<String>().toList();
     final lastRows =
-        lastIds.isEmpty ? <Map<String, dynamic>>[] : await client.from('messages').select().inFilter('id', lastIds);
+        lastIds.isEmpty ? <Map<String, dynamic>>[] : await client.from('chat_messages').select().inFilter('id', lastIds);
     final lastById = {for (final r in lastRows) r['id'] as String: ChatMessage.fromRow(r)};
 
     final result = <ConversationSummary>[];
     for (final r in rows) {
       final members =
-          (r['conversation_members'] as List).map((m) => Member.fromJson(Map<String, dynamic>.from(m))).toList();
+          (r['chat_conversation_members'] as List).map((m) => Member.fromJson(Map<String, dynamic>.from(m))).toList();
       final last = lastById[r['last_message_id']];
       if (last != null) await decrypt(last);
       final summary = ConversationSummary(
@@ -191,7 +191,7 @@ class ChatService {
     final mine = c.members.where((m) => m.userId == myId).firstOrNull;
     if (mine == null || c.lastMessageAt == null || !c.lastMessageAt!.isAfter(mine.lastReadAt)) return 0;
     final res = await client
-        .from('messages')
+        .from('chat_messages')
         .select('id')
         .eq('conversation_id', c.id)
         .neq('sender_id', myId)
@@ -202,26 +202,26 @@ class ChatService {
   }
 
   Future<String> openDirect(String otherUserId) async =>
-      await client.rpc('create_direct_conversation', params: {'p_other_user': otherUserId}) as String;
+      await client.rpc('chat_create_direct_conversation', params: {'p_other_user': otherUserId}) as String;
 
   Future<String> createGroup(String title, List<String> memberIds) async =>
-      await client.rpc('create_group', params: {'p_title': title, 'p_member_ids': memberIds}) as String;
+      await client.rpc('chat_create_group', params: {'p_title': title, 'p_member_ids': memberIds}) as String;
 
   Future<List<Member>> members(String conversationId) async {
-    final rows = await client.from('conversation_members').select().eq('conversation_id', conversationId);
+    final rows = await client.from('chat_conversation_members').select().eq('conversation_id', conversationId);
     final list = rows.map(Member.fromJson).toList();
     await fetchProfiles(list.map((m) => m.userId));
     return list;
   }
 
   Future<Map<String, dynamic>> conversationRow(String id) async =>
-      await client.from('conversations').select().eq('id', id).single();
+      await client.from('chat_conversations').select().eq('id', id).single();
 
   Future<void> markDelivered(String conversationId, DateTime until) =>
-      client.rpc('mark_delivered', params: {'p_conversation_id': conversationId, 'p_until': until.toIso8601String()});
+      client.rpc('chat_mark_delivered', params: {'p_conversation_id': conversationId, 'p_until': until.toIso8601String()});
 
   Future<void> markRead(String conversationId, DateTime until) =>
-      client.rpc('mark_read', params: {'p_conversation_id': conversationId, 'p_until': until.toIso8601String()});
+      client.rpc('chat_mark_read', params: {'p_conversation_id': conversationId, 'p_until': until.toIso8601String()});
 
   // ===================================================================
   // الرسايل: جلب وفك تشفير
@@ -231,7 +231,7 @@ class ChatService {
   /// [before]: هات الأقدم (لما تسحب لفوق)
   Future<List<ChatMessage>> fetchMessages(String conversationId,
       {DateTime? after, DateTime? before, int limit = 50}) async {
-    var q = client.from('messages').select().eq('conversation_id', conversationId);
+    var q = client.from('chat_messages').select().eq('conversation_id', conversationId);
     if (after != null) q = q.gt('created_at', after.toIso8601String());
     if (before != null) q = q.lt('created_at', before.toIso8601String());
     final rows = await q.order('created_at', ascending: false).limit(limit);
@@ -338,7 +338,7 @@ class ChatService {
       lockInfo: lockInfo,
       isLocal: true,
     );
-    await local.enqueue(myId, m, rpc: 'send_locked_message', rowOverride: {
+    await local.enqueue(myId, m, rpc: 'chat_send_locked_message', rowOverride: {
       'p_id': m.id,
       'p_conversation_id': conversationId,
       'p_kind': kind.db,
@@ -368,7 +368,7 @@ class ChatService {
               await media.upload(encryptedPath: upload, storagePath: row['media_path'] as String);
             }
             // upsert مع ignoreDuplicates: لو الرسالة وصلت قبل كده ورد السيرفر ضاع، ماتتكررش
-            await client.from('messages').upsert(row, onConflict: 'id', ignoreDuplicates: true);
+            await client.from('chat_messages').upsert(row, onConflict: 'id', ignoreDuplicates: true);
           }
           await local.dequeue(item.id);
 
@@ -418,19 +418,19 @@ class ChatService {
   // عمليات تانية على الرسايل
   // ===================================================================
 
-  Future<void> deleteForEveryone(String messageId) => client.rpc('delete_message', params: {'p_message_id': messageId});
+  Future<void> deleteForEveryone(String messageId) => client.rpc('chat_delete_message', params: {'p_message_id': messageId});
 
   Future<void> react(String messageId, String? emoji) async {
     if (emoji == null) {
-      await client.from('reactions').delete().eq('message_id', messageId).eq('user_id', myId);
+      await client.from('chat_reactions').delete().eq('message_id', messageId).eq('user_id', myId);
     } else {
-      await client.from('reactions').upsert({'message_id': messageId, 'user_id': myId, 'emoji': emoji});
+      await client.from('chat_reactions').upsert({'message_id': messageId, 'user_id': myId, 'emoji': emoji});
     }
   }
 
   Future<Map<String, Map<String, String>>> reactionsFor(List<String> messageIds) async {
     if (messageIds.isEmpty) return {};
-    final rows = await client.from('reactions').select().inFilter('message_id', messageIds);
+    final rows = await client.from('chat_reactions').select().inFilter('message_id', messageIds);
     final out = <String, Map<String, String>>{};
     for (final r in rows) {
       out.putIfAbsent(r['message_id'] as String, () => {})[r['user_id'] as String] = r['emoji'] as String;
@@ -442,7 +442,7 @@ class ChatService {
   /// بيرمي UnlockException بسبب واضح لو لسه مقفولة
   Future<void> unlock(ChatMessage m, {double? lat, double? lng}) async {
     try {
-      final key = await client.rpc('unlock_message', params: {
+      final key = await client.rpc('chat_unlock_message', params: {
         'p_message_id': m.id,
         'p_lat': lat,
         'p_lng': lng,
