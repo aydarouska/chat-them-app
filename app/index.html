@@ -43,6 +43,17 @@
 
   <title>Chat Them</title>
   <link rel="manifest" href="manifest.json">
+  <script>
+    // مكتبة Supabase بتبلّغ التابات المفتوحة على نفس الدومين بأي دخول أو خروج، عن طريق قناة اسمها من اسم المشروع.
+    // تطبيق الحجز على نفس المشروع والدومين، فلو الاتنين مفتوحين دخول واحد هيغيّر حساب التاني.
+    // فبنزود اسم الشات قدام القنوات اللي بتبدأ بـ sb- بس، وباقي القنوات بتفضل زي ما هي
+    const NativeBroadcastChannel = window.BroadcastChannel;
+    window.BroadcastChannel = class extends NativeBroadcastChannel {
+      constructor(name) {
+        super(name.startsWith('sb-') ? 'chat-them:' + name : name);
+      }
+    };
+  </script>
 </head>
 <body>
   <!--
