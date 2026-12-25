@@ -24,7 +24,16 @@ Future<void> main() async {
     return;
   }
 
-  await Supabase.initialize(url: Env.supabaseUrl, anonKey: Env.supabaseAnonKey);
+  await Supabase.initialize(
+    url: Env.supabaseUrl,
+    anonKey: Env.supabaseAnonKey,
+    // تطبيق الحجز على نفس مشروع Supabase ونفس الدومين (github.io)، والاسم الافتراضي لمكان حفظ الدخول
+    // بيتعمل من اسم المشروع، يعني التطبيقين هيقروا نفس الجلسة واللي داخل الحجز يلاقي نفسه داخل الشات بحسابه.
+    // فبندي الشات اسم خاص بيه علشان كل تطبيق يفضل بدخوله لوحده
+    authOptions: FlutterAuthClientOptions(
+      localStorage: SharedPreferencesLocalStorage(persistSessionKey: 'chat_them_session'),
+    ),
+  );
   // على الويب (نسخة التجربة في البورتفوليو) مفيش SQLite جوه المتصفح،
   // فبنستخدم نسخة SQLite متحولة لـ WebAssembly (ملفي sqlite3.wasm و sqflite_sw.js في فولدر web)
   // ونديها اسم ملف بس من غير مسار، لأن المتصفح مالوش فولدرات
