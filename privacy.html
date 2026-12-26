@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat Them — Privacy and terms</title>
+<style>
+  :root { --ink:#1a1b20; --muted:#5b5d69; --line:#e6e6ec; --accent:#5B3CC4; }
+  body { margin:0; font:16px/1.7 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif; color:var(--ink); background:#fafafb; }
+  main { max-width:720px; margin:0 auto; padding:48px 24px 80px; }
+  h1 { font-size:30px; margin:0 0 4px; } h2 { font-size:19px; margin:32px 0 8px; }
+  p,li { color:var(--muted); } a { color:var(--accent); } b { color:var(--ink); }
+  section[dir=rtl] { margin-top:56px; padding-top:32px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy and terms</h1>
+  <p>Chat Them · last updated 26 December 2026</p>
+
+  <h2>What is stored</h2>
+  <ul>
+    <li><b>Your account:</b> email, name, username, and a photo and "about" text if you add them.</li>
+    <li><b>Your messages, photos, voice notes and files:</b> stored encrypted. They are encrypted on your device, and the key needed to read them stays on it. <b>Two exceptions:</b> for messages locked to a place or a date, the server holds the key until the condition is met; and the public demo accounts share a known key, so nothing private should be written in them.</li>
+    <li><b>Delivery details:</b> who is in a chat, when messages were sent, delivered and read, and when you were last online.</li>
+    <li><b>Notification token:</b> an identifier from Google Firebase, used to deliver notifications. A notification shows who wrote, never the text.</li>
+  </ul>
+
+  <h2>What your device is asked for</h2>
+  <p>Camera, photos and microphone are used only when you attach a photo or record a voice note. When you open a message locked to a place, your location is sent to the server to check the distance and is not saved. If you lock a message to a place, that place is saved with the message.</p>
+
+  <h2>Optional tone check</h2>
+  <p>When tone check is on in the settings and the service is active, the text you are about to send is sent to an AI service to suggest a calmer wording. You can turn it off in the settings.</p>
+
+  <h2>Who has access</h2>
+  <p>Data is hosted by Supabase in the EU, and notifications go through Google Firebase. There are no ads and no analytics, and your data is not sold.</p>
+
+  <h2>Deleting your account</h2>
+  <p>Go to <b>Settings → Delete my account</b>. Your profile, messages, files and direct chats are deleted right away, for the people you talked to as well. If you also use the booking app with the same email, that sign-in stays until you remove it there.</p>
+
+  <h2>Rules</h2>
+  <ul>
+    <li>No harassment, hate, threats, sexual content involving minors, scams, or anything illegal.</li>
+    <li>You can block anyone, and report a person or a message from inside the app. When you report a message, a readable copy of it is sent with the report.</li>
+    <li>Reports are reviewed, and accounts that break these rules can be removed.</li>
+    <li>This is a portfolio project offered as it is, without a guarantee that it is always available.</li>
+  </ul>
+
+  <h2>Contact</h2>
+  <p>Open an issue on <a href="https://github.com/aydarouska/chat-them-app/issues">GitHub</a>. Issues are public, so please leave out private details.</p>
+
+  <section dir="rtl" lang="ar">
+    <h1>الخصوصية والشروط</h1>
+    <ul>
+      <li><b>إيه اللي بيتخزن:</b> الإيميل والاسم واليوزر، والصورة والنبذة لو ضفتهم، ومين في الشات وأوقات الإرسال والقراءة، ورمز الإشعارات من Firebase.</li>
+      <li><b>الرسايل والصور والفويس:</b> بتتخزن متشفرة، ومفتاح قرايتها على جهازك. <b>في استثنائين:</b> الرسايل المقفولة بمكان أو بتاريخ، السيرفر بيحتفظ بمفتاحها لحد ما الشرط يتحقق. وحسابات التجربة مفتاحها معروف، فمتكتبش فيها حاجة خاصة.</li>
+      <li><b>الموقع:</b> بيتبعت للسيرفر علشان يحسب المسافة لما تفتح رسالة مقفولة بمكان، ومش بيتحفظ. ولو قفلت رسالة على مكان، المكان ده بيتحفظ مع الرسالة.</li>
+      <li><b>فحص النبرة:</b> لو شغال، نص الرسالة بيتبعت لخدمة ذكاء اصطناعي قبل الإرسال. تقدر تقفله من الإعدادات.</li>
+      <li><b>الاستضافة:</b> Supabase في أوروبا، والإشعارات عن طريق Google Firebase. مفيش إعلانات ولا بيع بيانات.</li>
+      <li><b>مسح الحساب:</b> من الإعدادات، "مسح حسابي". بروفايلك ورسايلك وملفاتك وشاتاتك الثنائية بيتمسحوا فورًا. لو بتستخدم تطبيق الحجز بنفس الإيميل، الدخول بتاعه بيفضل موجود.</li>
+      <li><b>القواعد:</b> ممنوع المضايقة والكراهية والتهديد والنصب وأي محتوى غير قانوني. تقدر تحظر أي حد أو تبلّغ عنه من جوه التطبيق، ولما تبلّغ عن رسالة نسخة مقروءة منها بتتبعت مع البلاغ. والحسابات المخالفة ممكن تتشال.</li>
+      <li><b>التواصل:</b> من <a href="https://github.com/aydarouska/chat-them-app/issues">صفحة GitHub</a>. الصفحة دي عامة، فمتكتبش فيها بيانات خاصة.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
