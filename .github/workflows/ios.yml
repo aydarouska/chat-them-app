@@ -1,0 +1,26 @@
+# iOS: prove that the app compiles for iPhone. No signing, so no Apple account is needed
+name: iOS build
+
+on:
+  push:
+    branches: [main, ios-build-check]
+    paths: ['lib/**', 'ios/**', 'pubspec.*', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Build for iPhone (release, unsigned)
+        run: flutter build ios --release --no-codesign
