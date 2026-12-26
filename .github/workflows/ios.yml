@@ -19,6 +19,12 @@ jobs:
           channel: stable
           cache: true
 
+      # Firebase needs Swift 6.2, which comes with Xcode 26. The runner's default Xcode is older
+      - name: Use the newest Xcode 26
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+
       - name: Install packages
         run: flutter pub get
 
