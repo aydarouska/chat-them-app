@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,7 +11,7 @@
   main { max-width:880px; margin:0 auto; padding:48px 20px 64px; }
   h1 { font-size:2rem; margin:0 0 4px; }
   .sub { color:var(--muted); margin:0 0 32px; }
-  .en { direction:ltr; text-align:left; display:block; }
+  section[dir=rtl] { margin-top:56px; padding-top:32px; border-top:1px solid var(--line); }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
   .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:8px; }
   .card h2 { font-size:1.15rem; margin:0; }
@@ -30,44 +30,51 @@
 </head>
 <body>
 <main>
-  <h1>💬 Chat Them — شات متشفر لحظي</h1>
-  <p class="sub">شات زي واتساب بتشفير طرف لطرف، شغال من غير نت، وفيه ميزات مش موجودة في غيره: رسالة بتتفتح في مكان معين، كبسولة زمنية، وورقة مشتركة لايف. Flutter + Supabase.
-  <span class="en">Real-time, end-to-end encrypted messenger with offline support, geo-locked messages, time capsules and a live shared note.</span></p>
+  <h1>💬 Chat Them</h1>
+  <p class="sub">A real-time, end-to-end encrypted messenger that works offline, with messages that open only at a place, time capsules and a live shared note. Flutter + Supabase, in English and Arabic.</p>
 
   <div class="grid">
     <div class="card">
-      <h2>📱 تطبيق أندرويد</h2>
-      <p>التطبيق كامل على الموبايل: رسايل وصور وفويس نوت وجروبات والميزات الحصرية.</p>
-      <a class="btn" href="download/chat-them.apk">تحميل APK</a>
+      <h2>🖥️ Web version</h2>
+      <p>The same app in your browser, nothing to install.</p>
+      <a class="btn" href="app/">Open the app</a>
     </div>
     <div class="card">
-      <h2>🖥️ نسخة الويب</h2>
-      <p>نفس التطبيق من المتصفح من غير تسطيب. أسهل طريقة تجرّب بيها الشات بين حسابين.</p>
-      <a class="btn" href="app/">افتح التطبيق</a>
+      <h2>📱 Android app</h2>
+      <p>The full app on your phone: messages, photos, voice notes, groups and the exclusive features.</p>
+      <a class="btn" href="download/chat-them.apk">Download APK</a>
     </div>
   </div>
 
-  <h3>حسابات التجربة · Demo accounts</h3>
+  <h3>Chats ready for you</h3>
+  <p class="note">Tap <b>Try as Adam</b> or <b>Try as Sara</b> on the sign-in screen and you will find:</p>
   <table>
-    <tr><th>الحساب</th><th>الإيميل</th><th>الباسورد</th></tr>
-    <tr><td>أحمد</td><td><code>ahmed@demo.app</code></td><td><code>Demo@12345</code></td></tr>
-    <tr><td>سارة</td><td><code>sara@demo.app</code></td><td><code>Demo@12345</code></td></tr>
+    <tr><th>Chat</th><th>What it is</th></tr>
+    <tr><td>🇬🇧 Sara / Adam</td><td>A finished conversation in English</td></tr>
+    <tr><td>🇪🇸 Viaje a Madrid</td><td>A finished group conversation in Spanish</td></tr>
+    <tr><td>🇪🇬 <bdi>جرّب بالعربي</bdi></td><td>An Arabic group left open for you to write in</td></tr>
   </table>
-  <p class="note">وفي شاشة الدخول زرارين "Try as Ahmed" و"Try as Sara" بيدخلوك بضغطة واحدة.</p>
-  <p class="note">🌍 التطبيق بيفتح بالإنجليزي، وتقدر تحوّله عربي من زرار <b>English / العربية</b> في شاشة الدخول أو من الإعدادات.
-  <span class="en">The app opens in English; switch to Arabic from the sign-in screen or Settings.</span></p>
 
-  <h3>جرّب السيناريو</h3>
+  <h3>Try it yourself</h3>
   <ul>
-    <li>افتح أحمد على الموبايل، وسارة في المتصفح (أو في نافذة متخفية Incognito).</li>
-    <li>ابعت رسالة وشوف "typing..." والعلامات ✓✓ بتتحول للأزرق لحظة ما الطرف التاني يقرا.</li>
-    <li>من زرار ➕ جرّب "Time capsule" (كبسولة زمنية) بعد دقيقة، أو "Shared note" (ورقة مشتركة) واكتبوا فيها الاتنين في نفس الوقت.</li>
+    <li>Open Adam on your phone and Sara in the browser (or in a private window), then write in any chat and watch "typing..." and the ticks turn blue.</li>
+    <li>Tap ✏️ to add a new chat or group. The demo people are listed right away.</li>
+    <li>From ➕ inside a chat, send a time capsule or start a shared note.</li>
   </ul>
-  <p class="note">لتسطيب الـ APK على أندرويد: افتح الملف بعد التحميل ووافق على "التثبيت من مصادر غير معروفة".</p>
+  <p class="note">Signing in by hand: <code>adam@demo.app</code> or <code>sara@demo.app</code>, password <code>Demo@12345</code>. To install the APK, open the file and allow installing from unknown sources.</p>
 
-  <footer>
-    <a class="btn alt" href="https://github.com/aydarouska/chat-them-app">الكود على GitHub</a>
-  </footer>
+  <p><a class="btn alt" href="https://github.com/aydarouska/chat-them-app">Code on GitHub</a></p>
+
+  <section dir="rtl" lang="ar">
+    <h2>بالعربي</h2>
+    <p>شات لحظي متشفر من طرف لطرف، شغال من غير نت، بالإنجليزي والعربي.</p>
+    <ul>
+      <li>دوس <b>Try as Adam</b> أو <b>Try as Sara</b>، هتلاقي شات جاهز بالإنجليزي، وجروب جاهز بالأسباني، وجروب بالعربي تجرّب فيه بنفسك.</li>
+      <li>ضيف شات أو جروب جديد من زرار ✏️.</li>
+      <li>حوّل التطبيق لعربي من زرار <b>English / العربية</b> في شاشة الدخول أو من الإعدادات.</li>
+      <li>لتسطيب الـ APK: افتح الملف ووافق على التثبيت من مصادر غير معروفة.</li>
+    </ul>
+  </section>
 </main>
 </body>
 </html>
