@@ -46,14 +46,17 @@ supabase secrets set ANTHROPIC_API_KEY=مفتاحك
 من غيرها التطبيق شغال عادي والرسايل بتتبعت من غير فحص.
 
 ### 🔔 الإشعارات
-1. `dart pub global activate flutterfire_cli` ثم `flutterfire configure` (بيضيف ملفات Firebase للمشروع)
-2. من Firebase Console: **Project settings ← Service accounts ← Generate new private key** (ملف JSON)
-3. ```bash
+1. اعمل مشروع على Firebase وسجّل فيه تطبيق أندرويد (`com.chatthem.chat_them`) وتطبيق iOS (`com.chatthem.chatThem`)
+2. حط `google-services.json` في `android/app/`، وقيم الـ iOS في `env.json` (الاتنين مش بيترفعوا على GitHub)
+3. انشر الدوال:
+   ```bash
    supabase functions deploy push --no-verify-jwt
-   supabase secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)" PUSH_SECRET=سر-طويل-عشوائي
+   supabase functions deploy delete-account
    ```
-4. من **Database ← Extensions** فعّل `pg_net` و `pg_cron`
-5. افتح `supabase/setup_push.sql` وغيّر الرابط والسر (نفس السر اللي فوق) وشغّله في SQL Editor
+4. من Firebase Console: **Project settings ← Service accounts ← Generate new private key**، وحط محتوى الملف في Supabase في **Edge Functions ← Secrets** باسم `FCM_SERVICE_ACCOUNT`
+5. من **Database ← Extensions** فعّل `pg_net` و `pg_cron`
+6. افتح `supabase/setup_push.sql` وغيّر الرابط وشغّله في SQL Editor
+7. لإشعارات الآيفون: من حساب مطور Apple اعمل APNs key وارفعه في Firebase ← Cloud Messaging
 
 ---
 

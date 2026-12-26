@@ -64,6 +64,7 @@ Chat Them is a mobile messenger that works offline, encrypts content end to end,
 | 👥 **Groups** | Owner / admin / member roles, add & remove, "read by" list |
 | 🟢 **Online / last seen** | Realtime Presence + heartbeat, with a privacy switch |
 | ↩️ Replies · ❤️ Reactions · 🗑️ Delete for everyone · 🔕 Mute · 🔔 Push (FCM v1) | |
+| 🛡️ **Safety** | Block people (enforced by the database), report a person or a message, delete your account and everything in it from Settings |
 | 🌍 **English & Arabic** | Switch from the sign-in screen or Settings; English is the default. Dates, layout direction (LTR / RTL) and notifications follow the language |
 | 📴 **Offline-first** | SQLite cache + outbox queue: open chats instantly, write offline, auto-send when back online |
 
@@ -161,7 +162,7 @@ lib/
     └── settings/
 supabase/
 ├── migrations/    schema · RLS + RPCs · realtime triggers, storage, push, cron
-├── functions/     push (FCM v1) · tone-check (Claude)
+├── functions/     push (FCM v1) · delete-account · tone-check (Claude)
 ├── seed_demo.sql, seed_demo_messages.sql   demo people and the ready-made chats
 └── tests/         Postgres stubs + permission scenario (runs in CI)
 test/              E2EE · CRDT · SQLite outbox · UUIDv7 · parsers
@@ -192,7 +193,9 @@ flutter run --dart-define-from-file=env.json
 | Feature | Setup |
 |---|---|
 | 🤖 Tone check | `supabase functions deploy tone-check` · `supabase secrets set ANTHROPIC_API_KEY=...` |
-| 🔔 Push | `flutterfire configure` · `supabase functions deploy push --no-verify-jwt` · `supabase secrets set FCM_SERVICE_ACCOUNT="$(cat sa.json)" PUSH_SECRET=...` · run `supabase/setup_push.sql` |
+| 🔔 Push | Create a Firebase project · put `google-services.json` in `android/app/` and the iOS values in `env.json` (both git-ignored) · deploy the `push` function with `--no-verify-jwt` · add the service account as the `FCM_SERVICE_ACCOUNT` secret · run `supabase/setup_push.sql` |
+| 🗑️ Account deletion | Deploy the `delete-account` function |
+| 🍎 iOS notifications | Needs an Apple developer account: upload an APNs key in Firebase → Cloud Messaging |
 | ⏰ Reply-later push | Enable `pg_cron` + `pg_net` extensions (Dashboard → Database → Extensions) |
 
 Everything else (chat, media, E2EE, groups, geo/time locks, shared notes, live typing) works with just step 1–3.

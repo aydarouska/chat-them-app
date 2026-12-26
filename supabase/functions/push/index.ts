@@ -51,8 +51,10 @@ const textsFor = (language?: string) => (language === "ar" ? texts.ar : texts.en
 
 Deno.serve(async (req) => {
   // Security: only the database, which holds the secret, can call this function
-  const secret = Deno.env.get("PUSH_SECRET");
-  if (!secret || req.headers.get("x-push-secret") !== secret) {
+  const { data: allowed } = await admin.rpc("chat_push_secret_ok", {
+    p_secret: req.headers.get("x-push-secret") ?? "",
+  });
+  if (allowed !== true) {
     return new Response("forbidden", { status: 403 });
   }
 
