@@ -8,7 +8,7 @@ import '../../core/widgets.dart';
 import '../../data/models.dart';
 import 'chat_list_controller.dart';
 
-/// الشاشة الرئيسية: قايمة الشاتات
+/// Home screen: the chat list
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -74,7 +74,7 @@ class HomeScreen extends ConsumerWidget {
               c: items[i],
               myId: myId,
               online: !items[i].isGroup && online.isOnline(items[i].other(myId)?.id ?? ''),
-              // لما نرجع من الشات نحدّث عدد غير المقروء
+              // Refresh the unread count when coming back from a chat
               onReturn: list.refresh,
             ),
           );
@@ -102,7 +102,7 @@ class _ConversationTile extends StatelessWidget {
     final last = c.lastMessage;
     final other = c.other(myId);
     final mine = last?.senderId == myId;
-    // في الجروب بنكتب اسم اللي بعت قبل المعاينة
+    // In groups, show the sender's name before the preview
     final senderPrefix = c.isGroup && last != null && !mine ? '${c.profiles[last.senderId]?.name ?? ''}: ' : '';
     final muted = c.members.where((m) => m.userId == myId).firstOrNull?.isMuted ?? false;
 

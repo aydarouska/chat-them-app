@@ -4,16 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// =====================================================================
-/// 🤖 فحص النبرة قبل الإرسال
-/// قبل ما الرسالة تتشفر وتتبعت، بنسأل Edge Function (tone-check):
-/// "الرسالة دي ممكن تتفهم عصبية أو جارحة؟"
-/// لو آه بنوري المستخدم السبب + صياغة أهدى، والقرار في الآخر ليه هو.
-/// لو النت بطيء (أكتر من 3 ثواني) بنبعت عادي — الميزة مساعدة مش عائق.
+/// 🤖 Tone check before sending
+/// Before the message is encrypted and sent, we ask an Edge Function (tone-check):
+/// "Could this message come across as angry or hurtful?"
+/// If so, we show the user why + a calmer wording, and the final decision is theirs.
+/// If the network is slow (over 3 seconds) we send as usual — the feature should help, not get in the way.
 /// =====================================================================
 
-/// نتيجة اختيار المستخدم: النص اللي هيتبعت، أو null لو عايز يعدّل
+/// The user's choice: the text to send, or null if they want to edit
 Future<String?> toneGate(BuildContext context, SupabaseClient client, String text) async {
-  // رسايل قصيرة جدًا (أوكي، تمام...) مش محتاجة فحص
+  // Very short messages (ok, fine...) don't need checking
   if (text.trim().length < 6) return text;
 
   Map<String, dynamic>? result;
@@ -21,7 +21,7 @@ Future<String?> toneGate(BuildContext context, SupabaseClient client, String tex
     final res = await client.functions.invoke('tone-check', body: {'text': text}).timeout(const Duration(seconds: 3));
     result = res.data is Map ? Map<String, dynamic>.from(res.data as Map) : null;
   } catch (_) {
-    return text; // مشكلة نت أو الدالة مش متركبة => نبعت عادي
+    return text; // Network problem or the function isn't deployed => send as usual
   }
 
   if (result == null || result['verdict'] != 'harsh' || !context.mounted) return text;

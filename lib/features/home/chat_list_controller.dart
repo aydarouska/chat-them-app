@@ -7,7 +7,7 @@ import '../../core/providers.dart';
 import '../../data/chat_service.dart';
 import '../../data/models.dart';
 
-/// قايمة الشاتات — بتتحدث لايف لما يوصل حدث على قناة المستخدم
+/// Chat list — updates live when an event arrives on the user's channel
 class ChatListController extends ChangeNotifier {
   ChatListController(this.chat) {
     _sub = chat.onInbox.listen((_) => _scheduleRefresh());
@@ -24,7 +24,7 @@ class ChatListController extends ChangeNotifier {
   String? error;
   String query = '';
 
-  /// الفلترة بالاسم من البحث فوق
+  /// Filter by name from the search box above
   List<ConversationSummary> get visible {
     if (query.trim().isEmpty) return items;
     final q = query.trim().toLowerCase();
@@ -45,7 +45,7 @@ class ChatListController extends ChangeNotifier {
     }
   }
 
-  /// لو وصلت 10 رسايل ورا بعض في ثانية، نحدّث مرة واحدة بس (Debounce)
+  /// If 10 messages arrive back to back within a second, refresh only once (debounce)
   void _scheduleRefresh() {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), refresh);

@@ -8,7 +8,7 @@ import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 
-/// إنشاء جروب: اسم + اختيار أعضاء
+/// Create a group: name + member selection
 class NewGroupScreen extends ConsumerStatefulWidget {
   const NewGroupScreen({super.key});
 

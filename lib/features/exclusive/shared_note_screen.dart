@@ -10,10 +10,10 @@ import '../chat/chat_controller.dart';
 import 'crdt.dart';
 
 /// =====================================================================
-/// ✍️ الورقة المشتركة — قايمة لايف جوه الشات، كله يعدّل فيها في نفس اللحظة
-/// - كل تعديل = عملية CRDT صغيرة، متشفرة بمفتاح رسالة الورقة (E2EE)
-/// - العمليات بتتخزن في note_ops وبتوصل لايف على قناة المحادثة
-/// - كل موبايل بيدمج بنفسه، والنتيجة واحدة عند الكل من غير تعارض
+/// ✍️ Shared note — a live list inside the chat that everyone can edit at the same moment
+/// - Every edit = a small CRDT operation, encrypted with the note message's key (E2EE)
+/// - Operations are stored in chat_note_ops and arrive live on the conversation's channel
+/// - Every phone merges on its own, and everyone gets the same result without conflicts
 /// =====================================================================
 class SharedNoteScreen extends ConsumerStatefulWidget {
   const SharedNoteScreen({super.key, required this.conversationId, required this.noteId});
@@ -38,7 +38,7 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
   @override
   void initState() {
     super.initState();
-    // اسم الجهاز في الساعة = id المستخدم (بيكسر التعادل لو اتنين عدّلوا في نفس الملي ثانية)
+    // Device name in the clock = the user id (breaks the tie if two people edit in the same millisecond)
     _clock = HybridClock(_ctrl.myId);
     _load();
   }
@@ -48,7 +48,7 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
       final key = _note?.contentKey;
       if (key == null) throw 'مش قادرين نفك مفتاح الورقة على الجهاز ده';
 
-      // نسمع على الجديد الأول علشان مايفوتناش حاجة وإحنا بنحمل القديم
+      // Listen for new operations first, so nothing is missed while loading the old ones
       _sub = _ctrl.noteOps.where((r) => r['note_id'] == widget.noteId).listen((r) => _ingest(r, key));
 
       final rows = await _ctrl.chat.client.from('chat_note_ops').select().eq('note_id', widget.noteId).order('id');
@@ -62,7 +62,7 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
     }
   }
 
-  /// فك عملية ودمجها
+  /// Decrypt an operation and merge it
   Future<void> _ingest(Map<String, dynamic> row, List<int> key, {bool notify = true}) async {
     try {
       final json = await E2ee.decryptJson(row['ciphertext'] as String, key);
@@ -71,11 +71,11 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
       final changed = _doc.apply(op);
       if (changed && notify && mounted) setState(() {});
     } catch (_) {
-      // عملية بايظة => نتجاهلها
+      // Corrupt operation => ignore it
     }
   }
 
-  /// تطبيق عملية عندي فورًا (Optimistic) وبعدين بعتها
+  /// Apply my operation right away (optimistic), then send it
   Future<void> _emit(List<NoteOp> ops) async {
     final key = _note?.contentKey;
     if (key == null) return;
@@ -138,7 +138,7 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // بنعمل watch علشان الـ controller يفضل عايش طول ما الشاشة مفتوحة
+    // watch keeps the controller alive for as long as the screen is open
     ref.watch(chatControllerProvider(widget.conversationId));
     final items = _doc.items;
     final done = items.where((i) => i.done).length;
@@ -158,7 +158,7 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
               ? Center(child: Text(_error!))
               : Column(children: [
                   if (items.isNotEmpty)
-                    // شريط التقدم = اللي خلص ÷ الكل
+                    // Progress bar = done ÷ total
                     LinearProgressIndicator(value: done / items.length, minHeight: 3),
                   Expanded(
                     child: items.isEmpty

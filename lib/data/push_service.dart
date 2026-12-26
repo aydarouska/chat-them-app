@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// =====================================================================
-/// الإشعارات (FCM)
-/// لو ملفات Firebase مش متضافة (google-services.json / GoogleService-Info.plist)
-/// التطبيق بيكمل عادي من غير إشعارات — مش بيقع.
+/// Notifications (FCM)
+/// If the Firebase files are not added (google-services.json / GoogleService-Info.plist),
+/// the app carries on without notifications — it does not crash.
 /// =====================================================================
 class PushService {
   PushService(this._client);
@@ -14,7 +14,7 @@ class PushService {
   final SupabaseClient _client;
   bool _ready = false;
 
-  /// [onOpenConversation] بتتنادى لما المستخدم يضغط على إشعار
+  /// [onOpenConversation] is called when the user taps a notification
   Future<void> init({required void Function(String conversationId) onOpenConversation}) async {
     try {
       if (Firebase.apps.isEmpty) await Firebase.initializeApp();
@@ -24,12 +24,12 @@ class PushService {
       if (token != null) await _saveToken(token);
       fcm.onTokenRefresh.listen(_saveToken);
 
-      // ضغط على إشعار والتطبيق في الخلفية
+      // Notification tapped while the app is in the background
       FirebaseMessaging.onMessageOpenedApp.listen((msg) {
         final conv = msg.data['conversation_id'] as String?;
         if (conv != null) onOpenConversation(conv);
       });
-      // التطبيق كان مقفول خالص واتفتح من الإشعار
+      // The app was fully closed and was opened from the notification
       final initial = await fcm.getInitialMessage();
       final conv = initial?.data['conversation_id'] as String?;
       if (conv != null) onOpenConversation(conv);
@@ -45,7 +45,7 @@ class PushService {
     await _client.from('chat_profiles').update({'fcm_token': token}).eq('id', uid);
   }
 
-  /// عند تسجيل الخروج: نمسح التوكن علشان الإشعارات ماتوصلش للموبايل ده
+  /// On sign-out: clear the token so notifications stop reaching this phone
   Future<void> clearToken() async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null || !_ready) return;

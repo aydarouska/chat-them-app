@@ -1,12 +1,12 @@
 -- =====================================================================
--- Chat Them — حسابات التجربة (للبورتفوليو)
--- بيعمل حسابين: أحمد وسارة، باسورد الاتنين Demo@12345
--- ويعمل بينهم محادثة فاضية + جروب صغير علشان اللي بيجرب يلاقي حاجة على طول.
+-- Chat Them — demo accounts (for the portfolio)
+-- Creates two accounts, Ahmed and Sara, both with the password Demo@12345,
+-- with an empty conversation between them + a small group, so visitors find something right away.
 --
--- ليه مفيش رسايل جاهزة؟ لأن الرسايل متشفرة طرف لطرف بمفاتيح بتتعمل على الموبايل
--- أول ما الحساب يدخل، فالسيرفر نفسه مايقدرش يكتب رسالة مقروءة. أول رسالة بتتبعت من التطبيق.
+-- Why no ready-made messages? Because messages are end-to-end encrypted with keys created on the phone
+-- when the account signs in, so the server itself cannot write a readable message. The first one is sent from the app.
 --
--- التشغيل: SQL Editor في Supabase ← الصق الملف ← Run (ينفع يتشغل أكتر من مرة عادي)
+-- Run with: SQL Editor in Supabase → paste the file → Run (safe to run more than once)
 -- =====================================================================
 
 do $$
@@ -22,9 +22,9 @@ begin
       (v_sara,  'sara@demo.app',  'sara',  'سارة (تجربة)')
     ) as t(id, email, username, display_name)
   loop
-    -- الحساب نفسه في جدول الدخول بتاع Supabase
-    -- crypt(..., gen_salt('bf')) = تشفير الباسورد بـ bcrypt زي ما Supabase بيعمل بالظبط
-    -- email_confirmed_at = now() علشان الحساب يدخل على طول من غير إيميل تأكيد
+    -- The account itself in Supabase's auth table
+    -- crypt(..., gen_salt('bf')) = hashes the password with bcrypt exactly as Supabase does
+    -- email_confirmed_at = now() so the account can sign in right away without a confirmation email
     insert into auth.users (
       instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
       raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
@@ -37,7 +37,7 @@ begin
       now(), now(), '', '', '', ''
     ) on conflict (id) do nothing;
 
-    -- "هوية" الإيميل: من غيرها Supabase مش بيقبل الدخول بالإيميل والباسورد
+    -- The email "identity": without it Supabase refuses email and password sign-in
     insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
     values (
       gen_random_uuid(), v_user.id, v_user.id::text,
@@ -45,9 +45,9 @@ begin
       'email', now(), now(), now()
     ) on conflict do nothing;
   end loop;
-  -- البروفايلين بيتعملوا لوحدهم من التريجر handle_new_user
+  -- Both profiles are created automatically by the chat_handle_new_user trigger
 
-  -- محادثة فردية بين أحمد وسارة (نفس شكل المفتاح اللي بتعمله create_direct_conversation)
+  -- Direct conversation between Ahmed and Sara (same key format as chat_create_direct_conversation)
   insert into public.chat_conversations (kind, direct_key, created_by)
   values ('direct', least(v_ahmed::text, v_sara::text) || ':' || greatest(v_ahmed::text, v_sara::text), v_ahmed)
   on conflict (direct_key) do update set direct_key = excluded.direct_key
@@ -55,7 +55,7 @@ begin
   insert into public.chat_conversation_members (conversation_id, user_id) values (v_conv, v_ahmed), (v_conv, v_sara)
   on conflict do nothing;
 
-  -- جروب تجربة، أحمد مالكه وسارة عضو (بنتأكد إنه مش متعمل قبل كده)
+  -- Demo group owned by Ahmed with Sara as a member (first check that it doesn't already exist)
   if not exists (select 1 from public.chat_conversations where kind = 'group' and title = 'فريق التجربة 👋' and created_by = v_ahmed) then
     insert into public.chat_conversations (kind, title, created_by) values ('group', 'فريق التجربة 👋', v_ahmed)
     returning id into v_conv;

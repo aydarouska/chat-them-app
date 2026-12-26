@@ -3,8 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'e2ee.dart';
 
-/// حفظ المفتاح الخاص في المخزن الآمن للموبايل
-/// (Keychain في iOS و Keystore في أندرويد) — مش في SharedPreferences العادية.
+/// Stores the private key in the phone's secure storage
+/// (Keychain on iOS and Keystore on Android) — not in plain SharedPreferences.
 class KeyStore {
   KeyStore(this._client);
 
@@ -13,7 +13,7 @@ class KeyStore {
 
   String? _privateKey;
 
-  /// المفتاح الخاص الحالي (لازم ensureIdentity تتنادى الأول)
+  /// The current private key (ensureIdentity must be called first)
   String get privateKey {
     final k = _privateKey;
     if (k == null) throw StateError('identity not loaded');
@@ -24,9 +24,9 @@ class KeyStore {
 
   String _slot(String userId) => 'chat_them_identity_$userId';
 
-  /// بتتنادى بعد تسجيل الدخول:
-  /// - لو الجهاز عنده مفتاح => نتأكد إن المفتاح العام على البروفايل هو نفسه
-  /// - لو مفيش => نولد واحد جديد ونرفع المفتاح العام
+  /// Called after sign-in:
+  /// - If the device has a key => make sure the public key on the profile matches it
+  /// - If not => generate a new one and upload the public key
   Future<void> ensureIdentity() async {
     final userId = _client.auth.currentUser!.id;
     var priv = await _storage.read(key: _slot(userId));
@@ -41,13 +41,13 @@ class KeyStore {
     final myPub = await E2ee.publicKeyOf(priv);
     var row = await _client.from('chat_profiles').select('public_key').eq('id', userId).maybeSingle();
     if (row == null) {
-      // الحساب ده معمول من تطبيق تاني على نفس مشروع Supabase (الحجز) ومالوش بروفايل شات => نعمله واحد
+      // This account was created by another app on the same Supabase project (booking) and has no chat profile => create one
       await _client.rpc('chat_ensure_profile');
       row = await _client.from('chat_profiles').select('public_key').eq('id', userId).single();
     }
     if (row['public_key'] != myPub) {
-      // جهاز جديد أو أول مرة => نرفع المفتاح العام
-      // ملحوظة: الرسايل القديمة اللي اتشفرت لجهاز تاني مش هتتفك هنا (زي Signal)
+      // New device or first time => upload the public key
+      // Note: old messages encrypted for another device cannot be decrypted here (like Signal)
       await _client.from('chat_profiles').update({'public_key': myPub}).eq('id', userId);
     }
   }

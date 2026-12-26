@@ -8,7 +8,7 @@ import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 
-/// البحث عن مستخدم وبدء شات فردي معاه
+/// Search for a user and start a direct chat with them
 class NewChatScreen extends ConsumerStatefulWidget {
   const NewChatScreen({super.key});
 
@@ -22,7 +22,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
   Timer? _debounce;
 
   void _onQuery(String q) {
-    // نستنى 300 ملي ثانية بعد آخر حرف قبل ما نسأل السيرفر (مش مع كل حرف)
+    // Wait 300 ms after the last character before asking the server (not on every character)
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () async {
       setState(() => _searching = true);

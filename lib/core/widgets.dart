@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-/// صورة البروفايل: صورة لو موجودة، وإلا أول حرف على خلفية لونها ثابت للاسم
-/// + نقطة خضرا لو المستخدم متصل
+/// Profile picture: the image if there is one, otherwise the first letter on a color that is fixed per name
+/// + a green dot if the user is online
 class Avatar extends StatelessWidget {
   const Avatar({super.key, required this.name, this.url, this.radius = 24, this.online = false, this.isGroup = false});
 
@@ -13,7 +13,7 @@ class Avatar extends StatelessWidget {
   final bool online;
   final bool isGroup;
 
-  // لون ثابت لكل اسم: hashCode بيدي نفس الرقم لنفس الاسم، والباقي على عدد الألوان بيختار واحد
+  // A fixed color per name: hashCode gives the same number for the same name, and the remainder over the number of colors picks one
   static const _palette = [
     Color(0xFF5B3CC4),
     Color(0xFF0EA5E9),
@@ -45,7 +45,7 @@ class Avatar extends StatelessWidget {
             end: 0,
             bottom: 0,
             child: Container(
-              // حجم النقطة ربع قطر الأفاتار تقريبًا علشان تبان متناسقة في كل الأحجام
+              // The dot is about a quarter of the avatar's diameter so it looks right at every size
               width: radius * 0.55,
               height: radius * 0.55,
               decoration: BoxDecoration(
@@ -60,7 +60,7 @@ class Avatar extends StatelessWidget {
   }
 }
 
-/// شارة رقم (عدد الرسايل غير المقروءة)
+/// Number badge (unread message count)
 class CountBadge extends StatelessWidget {
   const CountBadge(this.count, {super.key});
   final int count;
@@ -81,7 +81,7 @@ class CountBadge extends StatelessWidget {
   }
 }
 
-/// حالة فاضية بشكل لطيف
+/// A friendly empty state
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.icon, required this.title, this.subtitle});
   final IconData icon;

@@ -3,7 +3,7 @@ import 'package:chat_them/data/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// اختبار الكاش والطابور على SQLite حقيقي في الذاكرة
+/// Cache and outbox test on a real in-memory SQLite
 void main() {
   sqfliteFfiInit();
 
@@ -52,7 +52,7 @@ void main() {
 
     await store.dequeue('q1');
     expect((await store.pending('me')).map((p) => p.id), ['q2']);
-    // طابور مستخدم تاني منفصل
+    // Another user's outbox is separate
     expect(await store.pending('someone-else'), isEmpty);
   });
 }

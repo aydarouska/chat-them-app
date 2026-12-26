@@ -1,7 +1,7 @@
 import 'package:chat_them/features/exclusive/crdt.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// اختبارات الـ CRDT: الهدف إن كل الموبايلات توصل لنفس النتيجة مهما حصل
+/// CRDT tests: the goal is that every phone reaches the same result no matter what
 void main() {
   group('HybridClock', () {
     test('الأختام بتزيد دايمًا حتى لو الساعة واقفة', () {
@@ -12,7 +12,7 @@ void main() {
     });
 
     test('بعد ما أشوف ختم من المستقبل، أختامي بتبقى بعده', () {
-      final slow = HybridClock('slow', now: () => 1000); // ساعته متأخرة
+      final slow = HybridClock('slow', now: () => 1000); // this clock is behind
       final fast = HybridClock('fast', now: () => 9000);
       final remote = fast.tick();
       slow.observe(remote);
@@ -29,7 +29,7 @@ void main() {
         NoteOp(item: 'i1', field: 'pos', value: 1, stamp: a.tick()),
         NoteOp(item: 'i2', field: 'text', value: 'عيش', stamp: b.tick()),
         NoteOp(item: 'i2', field: 'pos', value: 2, stamp: b.tick()),
-        // تعديل متزامن على نفس البند من الاتنين
+        // Both edit the same item at the same time
         NoteOp(item: 'i1', field: 'text', value: 'لبن كامل الدسم', stamp: a.tick()),
         NoteOp(item: 'i1', field: 'text', value: 'لبن خالي الدسم', stamp: b.tick()),
         NoteOp(item: 'i2', field: 'done', value: true, stamp: a.tick()),
@@ -58,7 +58,7 @@ void main() {
 
     test('التعارض بيتحل بشكل محدد: نفس الوقت => الـ actor الأكبر يكسب عند الكل', () {
       final d = SharedNoteDoc()..applyAll(scenario());
-      // alice و bob عدّلوا في نفس الملي ثانية؛ "bob" > "alice" أبجديًا فبوب يكسب
+      // alice and bob edited in the same millisecond; "bob" > "alice" alphabetically, so bob wins
       expect(d.items.first.text, 'لبن خالي الدسم');
       expect(d.items.last.done, isTrue);
     });

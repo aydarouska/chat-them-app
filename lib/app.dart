@@ -18,7 +18,7 @@ import 'features/group/conversation_info_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/settings/settings_screen.dart';
 
-/// بيخلي الراوتر يعيد حساب التحويل (redirect) لما حالة الدخول تتغير
+/// Makes the router re-evaluate its redirect when the auth state changes
 class _AuthListenable extends ChangeNotifier {
   _AuthListenable(Stream<AuthState> stream) {
     _sub = stream.listen((_) => notifyListeners());
@@ -91,8 +91,8 @@ class ChatThemApp extends ConsumerWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
-      // التطبيق متصمم للموبايل، فعلى شاشة الكمبيوتر (نسخة الويب) بنخليه بعرض موبايل في النص
-      // بدل ما الشات يتمط على الشاشة كلها. على الموبايل نفسه العرض أصلاً أقل من 480 فمفيش تأثير.
+      // The app is designed for phones, so on a desktop screen (web build) we keep it phone-width and centered
+      // instead of stretching the chat across the whole screen. Phones are narrower than 480 anyway, so nothing changes there.
       builder: (context, child) => ColoredBox(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: Center(
@@ -102,7 +102,7 @@ class ChatThemApp extends ConsumerWidget {
           ),
         ),
       ),
-      // التطبيق عربي من اليمين للشمال
+      // The app is Arabic, right to left
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
@@ -115,8 +115,8 @@ class ChatThemApp extends ConsumerWidget {
   }
 }
 
-/// بوابة الجلسة: بتستنى تجهيز المفاتيح والقنوات قبل ما تعرض الشاتات،
-/// وبتراقب رجوع التطبيق من الخلفية علشان تفضي الطابور.
+/// Session gate: waits for the keys and channels to be ready before showing the chats,
+/// and watches for the app returning from the background to flush the outbox.
 class SessionGate extends ConsumerStatefulWidget {
   const SessionGate({super.key, required this.child});
   final Widget child;

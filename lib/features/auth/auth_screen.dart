@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 
-/// شاشة الدخول وإنشاء حساب (إيميل + باسورد)
+/// Sign-in and sign-up screen (email + password)
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
 
@@ -48,7 +48,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         final res = await auth.signUp(
           email: _email.text.trim(),
           password: _password.text,
-          // البيانات دي بيقراها التريجر chat_handle_new_user ويعمل بيها البروفايل
+          // The chat_handle_new_user trigger reads this data and creates the profile from it
           data: {'username': username, 'display_name': _name.text.trim()},
         );
         if (res.session == null) {
@@ -67,19 +67,19 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     }
   }
 
-  /// دخول بضغطة واحدة بحساب تجريبي — معمول عشان اللي بيجرّب التطبيق من البورتفوليو
-  /// مايحتاجش يعمل حساب ويأكد إيميل. الحسابين (أحمد وسارة) متسجلين في قاعدة البيانات
-  /// بملف supabase/seed_demo.sql، وباسوردهم منشور عمداً في صفحة التجربة والـ README.
-  /// الفكرة: تفتح التطبيق مرتين (مثلاً موبايل + متصفح) وتدخل بحساب في كل واحد وتشات بينهم.
+  /// One-tap sign-in with a demo account — so people trying the app from the portfolio
+  /// don't need to create an account and confirm an email. Both accounts (Ahmed and Sara) are created in the database
+  /// by supabase/seed_demo.sql, and their password is published on purpose on the demo page and in the README.
+  /// The idea: open the app twice (e.g. phone + browser), sign in with one account in each, and chat between them.
   Future<void> _demoLogin({required bool second}) async {
     _email.text = second ? 'sara@demo.app' : 'ahmed@demo.app';
     _password.text = 'Demo@12345';
-    // لو كان مفتوح على "حساب جديد" نرجّعه لوضع الدخول عشان _submit تعمل signIn مش signUp
+    // If the form is in sign-up mode, switch it back to sign-in so _submit calls signIn rather than signUp
     setState(() => _signUp = false);
     await _submit();
   }
 
-  /// ترجمة أشهر رسايل الخطأ للمصري
+  /// Translate the most common error messages to Egyptian Arabic
   String _translate(String m) {
     if (m.contains('Invalid login')) return 'الإيميل أو الباسورد غلط';
     if (m.contains('already registered')) return 'الإيميل ده عنده حساب بالفعل';
@@ -138,7 +138,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         textDirection: TextDirection.ltr,
                         decoration: const InputDecoration(
                             labelText: 'اسم المستخدم (إنجليزي)', prefixIcon: Icon(Icons.alternate_email)),
-                        // نفس قاعدة الداتابيز: حروف صغيرة وأرقام و _ من 3 لـ 24
+                        // Same rule as the database: lowercase letters, digits and _, 3 to 24 characters
                         validator: (v) => RegExp(r'^[a-z0-9_]{3,24}$').hasMatch((v ?? '').trim().toLowerCase())
                             ? null
                             : 'من 3 لـ 24 حرف: إنجليزي صغير وأرقام و _',

@@ -12,9 +12,9 @@ import 'media_service.dart';
 import 'models.dart';
 
 /// =====================================================================
-/// ChatService — قلب التطبيق
-/// مسؤول عن: جلب المحادثات والرسايل، التشفير وفكه، الطابور (Outbox)،
-/// وقناة المستخدم الخاصة اللي بتبلغه بأي رسالة جديدة في أي محادثة.
+/// ChatService — the heart of the app
+/// Responsible for: fetching conversations and messages, encryption and decryption, the outbox,
+/// and the user's private channel, which announces any new message in any conversation.
 /// =====================================================================
 class ChatService {
   ChatService({
@@ -31,11 +31,11 @@ class ChatService {
 
   String get myId => client.auth.currentUser!.id;
 
-  /// كاش البروفايلات علشان مانجيبش نفس البروفايل كل شوية
+  /// Profile cache, so we don't fetch the same profile over and over
   final Map<String, Profile> _profiles = {};
   Map<String, Profile> get profiles => _profiles;
 
-  /// أحداث للواجهة: رسالة اتبعتت من الطابور / وصل حدث في الـ inbox
+  /// Events for the UI: a message was sent from the outbox / an inbox event arrived
   final _sentCtrl = StreamController<ChatMessage>.broadcast();
   final _inboxCtrl = StreamController<Map<String, dynamic>>.broadcast();
   Stream<ChatMessage> get onSent => _sentCtrl.stream;
@@ -46,13 +46,13 @@ class ChatService {
   bool _flushing = false;
 
   // ===================================================================
-  // التشغيل والإيقاف
+  // Start and stop
   // ===================================================================
 
   Future<void> start() async {
     await keys.ensureIdentity();
     _subscribeUserChannel();
-    // كل 8 ثواني نجرب نفضي الطابور (لو فيه حاجة متعلقة بسبب النت)
+    // Every 8 seconds, try to flush the outbox (in case something is stuck because of the network)
     _flushTimer = Timer.periodic(const Duration(seconds: 8), (_) => flushOutbox());
     unawaited(flushOutbox());
   }
@@ -65,7 +65,7 @@ class ChatService {
     keys.clear();
   }
 
-  /// قناة `user:<id>` — السيرفر بيبعت عليها "inbox" لما توصل رسالة في أي محادثة
+  /// The `user:<id>` channel — the server sends "inbox" on it when a message arrives in any conversation
   void _subscribeUserChannel() {
     _userChannel = client
         .channel('user:$myId', opts: const RealtimeChannelConfig(private: true))
@@ -74,7 +74,7 @@ class ChatService {
           callback: (raw) {
             final data = unwrapBroadcast(raw);
             _inboxCtrl.add(data);
-            // علامة "وصلت" (✓✓ رمادي): الموبايل استلم الرسالة حتى لو الشات مقفول
+            // "Delivered" mark (grey ✓✓): the phone received the message even if the chat is closed
             final conv = data['conversation_id'] as String?;
             final at = data['created_at'] as String?;
             if (conv != null && at != null && data['sender_id'] != myId) {
@@ -83,13 +83,13 @@ class ChatService {
           },
         )
         .subscribe((status, [error]) {
-      // أول ما الاتصال يرجع => نفضي الطابور فورًا
+      // As soon as the connection is back => flush the outbox right away
       if (status == RealtimeSubscribeStatus.subscribed) unawaited(flushOutbox());
     });
   }
 
-  /// الأحداث اللي جاية من الداتابيز بتبقى ملفوفة: {event, payload: {...}}
-  /// والأحداث من الموبايلات ممكن تيجي مباشرة — الدالة دي بتوحد الشكلين
+  /// Events coming from the database are wrapped: {event, payload: {...}}
+  /// Events from phones may come unwrapped — this function normalizes both shapes
   static Map<String, dynamic> unwrapBroadcast(Map<String, dynamic> raw) {
     final inner = raw['payload'];
     if (inner is Map) return Map<String, dynamic>.from(inner);
@@ -97,7 +97,7 @@ class ChatService {
   }
 
   // ===================================================================
-  // البروفايلات
+  // Profiles
   // ===================================================================
 
   Future<Profile> me() async => (await fetchProfiles([myId]))[myId]!;
@@ -120,7 +120,7 @@ class ChatService {
   Future<List<Profile>> searchUsers(String q) async {
     final query = q.trim().toLowerCase();
     if (query.length < 2) return [];
-    // ilike = بحث من غير ما يفرق بين كابيتال وسمول، و % يعني أي حاجة قبل/بعد
+    // ilike = case-insensitive search, and % means anything before/after
     final rows = await client
         .from('chat_profiles')
         .select()
@@ -140,11 +140,11 @@ class ChatService {
   }
 
   // ===================================================================
-  // المحادثات
+  // Conversations
   // ===================================================================
 
   Future<List<ConversationSummary>> conversations() async {
-    // استعلام واحد بيجيب المحادثات ومعاها الأعضاء (علاقة embedded في PostgREST)
+    // One query fetches the conversations with their members (a PostgREST embedded relation)
     final rows = await client
         .from('chat_conversations')
         .select('*, chat_conversation_members(*)')
@@ -158,7 +158,7 @@ class ChatService {
     }
     final profiles = await fetchProfiles(memberIds);
 
-    // آخر رسالة في كل محادثة (من السيرفر) علشان المعاينة وعدد غير المقروء
+    // Last message of each conversation (from the server) for the preview and unread count
     final lastIds = rows.map((r) => r['last_message_id']).whereType<String>().toList();
     final lastRows =
         lastIds.isEmpty ? <Map<String, dynamic>>[] : await client.from('chat_messages').select().inFilter('id', lastIds);
@@ -186,7 +186,7 @@ class ChatService {
     return result;
   }
 
-  /// عدد الرسايل اللي ماتقرتش = رسايل الآخرين بعد علامة القراءة بتاعتي
+  /// Unread count = other people's messages after my read mark
   Future<int> unreadCount(ConversationSummary c) async {
     final mine = c.members.where((m) => m.userId == myId).firstOrNull;
     if (mine == null || c.lastMessageAt == null || !c.lastMessageAt!.isAfter(mine.lastReadAt)) return 0;
@@ -224,11 +224,11 @@ class ChatService {
       client.rpc('chat_mark_read', params: {'p_conversation_id': conversationId, 'p_until': until.toIso8601String()});
 
   // ===================================================================
-  // الرسايل: جلب وفك تشفير
+  // Messages: fetching and decrypting
   // ===================================================================
 
-  /// [after]: هات الأحدث من الوقت ده بس (اللي مش في الكاش)
-  /// [before]: هات الأقدم (لما تسحب لفوق)
+  /// [after]: only fetch what is newer than this time (what the cache lacks)
+  /// [before]: fetch older ones (when scrolling up)
   Future<List<ChatMessage>> fetchMessages(String conversationId,
       {DateTime? after, DateTime? before, int limit = 50}) async {
     var q = client.from('chat_messages').select().eq('conversation_id', conversationId);
@@ -244,25 +244,25 @@ class ChatService {
     return list;
   }
 
-  /// فك تشفير رسالة (لو مش مقفولة). بيملا payload و contentKey
+  /// Decrypt a message (unless it is locked). Fills payload and contentKey
   Future<void> decrypt(ChatMessage m) async {
     if (m.payload != null || m.isDeleted || m.ciphertext == null) return;
-    if (m.kind.isLocked) return; // المقفولة بتتفك بـ unlock بس
+    if (m.kind.isLocked) return; // Locked messages are only opened through unlock
     final key = await E2ee.unwrapMine(keys: m.keys, myUserId: myId, myPrivateKey: keys.privateKey);
     if (key == null) return;
     try {
       m.payload = await E2ee.decryptJson(m.ciphertext!, key);
       m.contentKey = key;
     } catch (_) {
-      // رسالة بايظة أو متلاعب فيها (الـ mac مش مطابق) => تفضل مقفولة
+      // Corrupt or tampered message (the mac does not match) => stays locked
     }
   }
 
   // ===================================================================
-  // الإرسال (عن طريق الطابور)
+  // Sending (through the outbox)
   // ===================================================================
 
-  /// بيشفر المحتوى لكل أعضاء المحادثة ويرجع رسالة جاهزة للطابور
+  /// Encrypts the content for every conversation member and returns a message ready for the outbox
   Future<ChatMessage> buildMessage({
     required String conversationId,
     required MessageKind kind,
@@ -276,7 +276,7 @@ class ChatService {
     final contentKey = await E2ee.newContentKey();
     final ids = members.map((m) => m.userId).toSet()..add(myId);
     final profiles = await fetchProfiles(ids);
-    // اللي ماعندوش مفتاح عام (لسه مافتحش التطبيق ولا مرة) مش هيقدر يقرا — بنتخطاه
+    // Anyone without a public key (has never opened the app) won't be able to read it — we skip them
     final recipients = <String, String>{
       for (final p in profiles.values)
         if (p.publicKey != null) p.id: p.publicKey!,
@@ -304,8 +304,8 @@ class ChatService {
     );
   }
 
-  /// رسالة عادية => الطابور ثم محاولة إرسال فورية
-  /// [encryptedUpload] لو فيه ملف لازم يترفع الأول
+  /// Regular message => the outbox, then an immediate send attempt
+  /// [encryptedUpload] if there is a file that must be uploaded first
   Future<void> enqueue(ChatMessage m, {String? encryptedUpload}) async {
     final row = m.toRow()
       ..remove('created_at')
@@ -316,8 +316,8 @@ class ChatService {
     unawaited(flushOutbox());
   }
 
-  /// رسالة مقفولة (مكان/كبسولة): المحتوى بيتشفر بمفتاح بيتسلم للسيرفر
-  /// علشان السيرفر هو اللي يقرر إمتى يسلمه (بدل ما الموبايل يقرر ويتغش)
+  /// Locked message (place/capsule): the content is encrypted with a key that is handed to the server,
+  /// so the server decides when to release it (a decision made on the phone could be cheated)
   Future<ChatMessage> enqueueLocked({
     required String conversationId,
     required MessageKind kind,
@@ -351,8 +351,8 @@ class ChatService {
     return m;
   }
 
-  /// تفريغ الطابور بالترتيب. لو رسالة فشلت بسبب النت بنوقف ونستنى الدورة الجاية
-  /// (علشان الترتيب يفضل صح). لو فشلت بسبب خطأ دائم بعد 5 محاولات بنشيلها.
+  /// Flush the outbox in order. If a message fails because of the network, stop and wait for the next round
+  /// (to keep the order right). If it fails with a permanent error, it is dropped after 5 attempts.
   Future<void> flushOutbox() async {
     if (_flushing || client.auth.currentUser == null) return;
     _flushing = true;
@@ -367,7 +367,7 @@ class ChatService {
             if (upload != null && row['media_path'] != null) {
               await media.upload(encryptedPath: upload, storagePath: row['media_path'] as String);
             }
-            // upsert مع ignoreDuplicates: لو الرسالة وصلت قبل كده ورد السيرفر ضاع، ماتتكررش
+            // upsert with ignoreDuplicates: avoids a duplicate if the message already arrived but the server's reply was lost
             await client.from('chat_messages').upsert(row, onConflict: 'id', ignoreDuplicates: true);
           }
           await local.dequeue(item.id);
@@ -388,7 +388,7 @@ class ChatService {
           if (item.contentKey != null) sent.contentKey = base64Decode(item.contentKey!);
           _sentCtrl.add(sent);
         } on PostgrestException {
-          // أخطاء الصلاحيات أو البيانات مش هتتحل بالتكرار
+          // Permission or data errors won't be fixed by retrying
           await local.markAttempt(item.id);
           if (item.attempts >= 4) {
             await local.dequeue(item.id);
@@ -403,9 +403,9 @@ class ChatService {
               ..failed = true
               ..isLocal = true);
           }
-          // نكمل على اللي بعدها: الخطأ ده خاص بالرسالة دي مش بالنت
+          // Move on to the next one: this error is about this message, not the network
         } catch (_) {
-          // غالبًا مفيش نت => نوقف ونجرب بعدين
+          // Probably no network => stop and try again later
           break;
         }
       }
@@ -415,7 +415,7 @@ class ChatService {
   }
 
   // ===================================================================
-  // عمليات تانية على الرسايل
+  // Other message operations
   // ===================================================================
 
   Future<void> deleteForEveryone(String messageId) => client.rpc('chat_delete_message', params: {'p_message_id': messageId});
@@ -438,8 +438,8 @@ class ChatService {
     return out;
   }
 
-  /// فتح رسالة مقفولة: السيرفر بيرجع المفتاح لو الشرط اتحقق
-  /// بيرمي UnlockException بسبب واضح لو لسه مقفولة
+  /// Open a locked message: the server returns the key if the condition is met
+  /// Throws UnlockException with a clear reason if it is still locked
   Future<void> unlock(ChatMessage m, {double? lat, double? lng}) async {
     try {
       final key = await client.rpc('chat_unlock_message', params: {
@@ -457,7 +457,7 @@ class ChatService {
   }
 }
 
-/// سبب إن الرسالة لسه مقفولة — بنترجمه لرسالة مفهومة للمستخدم
+/// Why the message is still locked — turned into a message the user can understand
 class UnlockException implements Exception {
   UnlockException(this.message, {this.remainingMeters});
 
@@ -468,7 +468,7 @@ class UnlockException implements Exception {
     if (raw.contains('LOCKED_TIME')) return UnlockException('لسه ميعادها ماجاش ⏳');
     if (raw.contains('LOCATION_REQUIRED')) return UnlockException('محتاجين موقعك علشان نفتحها');
     if (raw.contains('LOCKED_DISTANCE')) {
-      // الرسالة شكلها "LOCKED_DISTANCE:350" — بناخد الرقم اللي بعد :
+      // The message looks like "LOCKED_DISTANCE:350" — take the number after the :
       final meters = int.tryParse(raw.split('LOCKED_DISTANCE:').last.replaceAll(RegExp(r'[^0-9]'), ''));
       return UnlockException('لسه فاضلك ${meters ?? '?'} متر توصل للمكان 📍', remainingMeters: meters);
     }

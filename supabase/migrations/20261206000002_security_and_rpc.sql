@@ -1,12 +1,12 @@
 -- =====================================================================
--- Chat Them — الأمان (RLS) والدوال (RPC)
--- القاعدة: الموبايل مايعدلش الجداول الحساسة مباشرة،
--- بيكلم دوال على السيرفر بتتأكد من الصلاحيات الأول.
+-- Chat Them — security (RLS) and functions (RPC)
+-- The rule: the phone never changes sensitive tables directly,
+-- it calls server functions that check permissions first.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
--- دالة مساعدة: هل المستخدم الحالي عضو في المحادثة؟
--- security definer علشان تقرا جدول الأعضاء من غير ما تدخل في لوب RLS
+-- Helper: is the current user a member of the conversation?
+-- security definer so it can read the members table without falling into an RLS loop
 -- ---------------------------------------------------------------------
 create or replace function public.chat_is_member(p_conversation_id uuid)
 returns boolean
@@ -22,7 +22,7 @@ as $$
   );
 $$;
 
--- هل المستخدم الحالي أدمن أو مالك في المحادثة؟
+-- Is the current user an admin or the owner of the conversation?
 create or replace function public.chat_is_admin(p_conversation_id uuid)
 returns boolean
 language sql
@@ -39,7 +39,7 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------
--- تفعيل RLS على كل الجداول
+-- Enable RLS on all tables
 -- ---------------------------------------------------------------------
 alter table public.chat_profiles             enable row level security;
 alter table public.chat_conversations        enable row level security;
@@ -50,7 +50,7 @@ alter table public.chat_reactions            enable row level security;
 alter table public.chat_note_ops             enable row level security;
 alter table public.chat_reminders            enable row level security;
 
--- البروفايلات: أي حد مسجل يشوفها (علشان البحث)، وكل واحد يعدل بروفايله بس
+-- Profiles: any signed-in user can see them (for search), and each user can only edit their own
 drop policy if exists profiles_select on public.chat_profiles;
 create policy profiles_select on public.chat_profiles
   for select to authenticated using (true);
@@ -60,17 +60,17 @@ create policy profiles_update on public.chat_profiles
   for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
 
--- المحادثات: تشوف بس اللي إنت عضو فيها
+-- Conversations: you only see the ones you are a member of
 drop policy if exists conversations_select on public.chat_conversations;
 create policy conversations_select on public.chat_conversations
   for select to authenticated using (public.chat_is_member(id));
 
--- الأعضاء: تشوف أعضاء المحادثات اللي إنت فيها (علشان علامات القراءة)
+-- Members: you see the members of your own conversations (for read marks)
 drop policy if exists members_select on public.chat_conversation_members;
 create policy members_select on public.chat_conversation_members
   for select to authenticated using (public.chat_is_member(conversation_id));
 
--- الرسايل: تقرا رسايل محادثاتك، وتبعت باسمك إنت بس
+-- Messages: you read your conversations' messages, and only send as yourself
 drop policy if exists messages_select on public.chat_messages;
 create policy messages_select on public.chat_messages
   for select to authenticated using (public.chat_is_member(conversation_id));
@@ -81,13 +81,13 @@ create policy messages_insert on public.chat_messages
   with check (
     sender_id = auth.uid()
     and public.chat_is_member(conversation_id)
-    -- الرسايل المقفولة لازم تتبعت من دالة send_locked_message علشان المفتاح يتخزن معاها
+    -- Locked messages must be sent through chat_send_locked_message so the key is stored with them
     and kind not in ('geo_locked', 'time_capsule', 'system')
   );
 
--- message_locks: مفيش ولا policy => مقفول تمامًا إلا من الدوال
+-- chat_message_locks: no policy at all => fully closed except through the functions
 
--- الرياكشنز
+-- Reactions
 drop policy if exists reactions_select on public.chat_reactions;
 create policy reactions_select on public.chat_reactions
   for select to authenticated
@@ -102,7 +102,7 @@ create policy reactions_write on public.chat_reactions
     and exists (select 1 from public.chat_messages m where m.id = message_id and public.chat_is_member(m.conversation_id))
   );
 
--- عمليات الورقة المشتركة
+-- Shared note operations
 drop policy if exists note_ops_select on public.chat_note_ops;
 create policy note_ops_select on public.chat_note_ops
   for select to authenticated using (public.chat_is_member(conversation_id));
@@ -112,7 +112,7 @@ create policy note_ops_insert on public.chat_note_ops
   for insert to authenticated
   with check (author_id = auth.uid() and public.chat_is_member(conversation_id));
 
--- التذكيرات: كل واحد تذكيراته بس
+-- Reminders: each user only has their own
 drop policy if exists reminders_all on public.chat_reminders;
 create policy reminders_all on public.chat_reminders
   for all to authenticated
@@ -120,7 +120,7 @@ create policy reminders_all on public.chat_reminders
   with check (user_id = auth.uid() and public.chat_is_member(conversation_id));
 
 -- ---------------------------------------------------------------------
--- RPC: إنشاء (أو جلب) محادثة فردية — مش بتتكرر بين نفس الاتنين
+-- RPC: create (or fetch) a direct conversation — never duplicated between the same two people
 -- ---------------------------------------------------------------------
 create or replace function public.chat_create_direct_conversation(p_other_user uuid)
 returns uuid
@@ -130,7 +130,7 @@ set search_path = public
 as $$
 declare
   v_me   uuid := auth.uid();
-  -- المفتاح بيتكون من الـ id الأصغر ثم الأكبر علشان يبقى نفسه مهما مين بدأ الشات
+  -- The key is the smaller id then the larger one, so it is the same whoever starts the chat
   v_key  text := least(v_me::text, p_other_user::text) || ':' || greatest(v_me::text, p_other_user::text);
   v_id   uuid;
 begin
@@ -142,7 +142,7 @@ begin
 
   insert into public.chat_conversations (kind, direct_key, created_by)
   values ('direct', v_key, v_me)
-  -- لو اتنين ضغطوا في نفس اللحظة: الـ unique بيمنع التكرار ونرجع الموجود
+  -- If both tap at the same moment: the unique constraint prevents a duplicate and we return the existing one
   on conflict (direct_key) do update set direct_key = excluded.direct_key
   returning id into v_id;
 
@@ -155,7 +155,7 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
--- RPC: إنشاء جروب — اللي عمله بيبقى owner
+-- RPC: create a group — its creator becomes the owner
 -- ---------------------------------------------------------------------
 create or replace function public.chat_create_group(p_title text, p_member_ids uuid[])
 returns uuid
@@ -177,7 +177,7 @@ begin
   insert into public.chat_conversation_members (conversation_id, user_id, role)
   values (v_id, v_me, 'owner');
 
-  -- بنضيف باقي الأعضاء ونشيل نفسي لو كنت مكتوب في القايمة
+  -- Add the other members, leaving myself out if I am in the list
   insert into public.chat_conversation_members (conversation_id, user_id, role)
   select v_id, u, 'member' from unnest(p_member_ids) as u
   where u <> v_me
@@ -187,7 +187,7 @@ begin
 end;
 $$;
 
--- RPC: إضافة أعضاء للجروب (أدمن بس)
+-- RPC: add members to the group (admins only)
 create or replace function public.chat_add_group_members(p_conversation_id uuid, p_member_ids uuid[])
 returns void
 language plpgsql
@@ -202,7 +202,7 @@ begin
 end;
 $$;
 
--- RPC: شيل عضو (أدمن) أو اخرج من الجروب (لنفسك)
+-- RPC: remove a member (admin) or leave the group (yourself)
 create or replace function public.chat_remove_group_member(p_conversation_id uuid, p_user_id uuid)
 returns void
 language plpgsql
@@ -218,7 +218,7 @@ begin
 end;
 $$;
 
--- RPC: ترقية عضو لأدمن أو العكس
+-- RPC: promote a member to admin, or the reverse
 create or replace function public.chat_set_member_role(p_conversation_id uuid, p_user_id uuid, p_role text)
 returns void
 language plpgsql
@@ -234,8 +234,8 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
--- RPC: علامات الوصول والقراءة
--- greatest() علشان العلامة متتحركش لورا أبدًا لو وصل طلب قديم متأخر
+-- RPC: delivery and read marks
+-- greatest() so the mark never moves backwards if an old request arrives late
 -- ---------------------------------------------------------------------
 create or replace function public.chat_mark_delivered(p_conversation_id uuid, p_until timestamptz)
 returns void
@@ -254,15 +254,15 @@ language sql
 security definer
 set search_path = public
 as $$
-  -- القراءة معناها الوصول كمان، فبنحرك العلامتين
-  -- least(p_until, now()) علشان محدش يبعت وقت في المستقبل ويعلّم رسايل لسه ماجتش
+  -- Reading implies delivery too, so move both marks
+  -- least(p_until, now()) so nobody can send a future time and mark messages that haven't arrived yet
   update public.chat_conversation_members
   set last_read_at      = greatest(last_read_at, least(p_until, now())),
       last_delivered_at = greatest(last_delivered_at, least(p_until, now()))
   where conversation_id = p_conversation_id and user_id = auth.uid();
 $$;
 
--- RPC: تشغيل/إيقاف "شوف وهو بيكتب" من ناحيتي
+-- RPC: turn "watch them type" on/off from my side
 create or replace function public.chat_set_live_typing(p_conversation_id uuid, p_enabled boolean)
 returns void
 language sql
@@ -273,7 +273,7 @@ as $$
   where conversation_id = p_conversation_id and user_id = auth.uid();
 $$;
 
--- RPC: كتم المحادثة لحد وقت معين (null = إلغاء الكتم)
+-- RPC: mute the conversation until a given time (null = unmute)
 create or replace function public.chat_set_mute(p_conversation_id uuid, p_until timestamptz)
 returns void
 language sql
@@ -284,7 +284,7 @@ as $$
   where conversation_id = p_conversation_id and user_id = auth.uid();
 $$;
 
--- RPC: حذف رسالة عند الكل (صاحبها بس) — بنمسح المحتوى ونسيب علامة "اتحذفت"
+-- RPC: delete a message for everyone (its sender only) — clears the content and leaves a "deleted" mark
 create or replace function public.chat_delete_message(p_message_id uuid)
 returns void
 language sql
@@ -297,11 +297,11 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------
--- RPC: إرسال رسالة مقفولة (مكان أو كبسولة زمنية)
--- الرسالة ومفتاحها بيتخزنوا مع بعض في نفس العملية (يا الاتنين يا ولا حاجة)
+-- RPC: send a locked message (place or time capsule)
+-- The message and its key are stored together in the same transaction (both or neither)
 -- p_lock_info:
---   للمكان:   {"lat": 30.04, "lng": 31.23, "radius_m": 150, "label": "الشغل"}
---   للكبسولة: {"unlock_at": "2027-01-01T00:00:00Z"}
+--   For a place:   {"lat": 30.04, "lng": 31.23, "radius_m": 150, "label": "Work"}
+--   For a capsule: {"unlock_at": "2027-01-01T00:00:00Z"}
 -- ---------------------------------------------------------------------
 create or replace function public.chat_send_locked_message(
   p_id uuid,
@@ -320,12 +320,12 @@ begin
   if not public.chat_is_member(p_conversation_id) then raise exception 'not a member'; end if;
   if p_kind not in ('geo_locked', 'time_capsule') then raise exception 'bad kind'; end if;
 
-  -- التحقق من بيانات القفل
+  -- Validate the lock details
   if p_kind = 'geo_locked' then
     if (p_lock_info ->> 'lat') is null or (p_lock_info ->> 'lng') is null then
       raise exception 'lat/lng required';
     end if;
-    -- نصف القطر بين 50 متر و 5 كيلو علشان يبقى منطقي
+    -- The radius is between 50 meters and 5 km to keep it sensible
     if coalesce((p_lock_info ->> 'radius_m')::int, 0) not between 50 and 5000 then
       raise exception 'radius must be 50..5000 m';
     end if;
@@ -344,8 +344,8 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
--- RPC: فتح رسالة مقفولة — السيرفر هو الحَكَم
--- بيرجع مفتاح الرسالة لو الشرط اتحقق، وإلا بيرجع خطأ واضح
+-- RPC: open a locked message — the server is the judge
+-- Returns the message key if the condition is met, otherwise a clear error
 -- ---------------------------------------------------------------------
 create or replace function public.chat_unlock_message(
   p_message_id uuid,
@@ -372,11 +372,11 @@ begin
 
   select content_key into v_key from public.chat_message_locks where message_id = p_message_id;
 
-  -- صاحب الرسالة يقدر يشوفها دايمًا
+  -- The sender can always see their own message
   if v_msg.sender_id = auth.uid() then return v_key; end if;
 
   if v_msg.kind = 'time_capsule' then
-    -- الوقت هنا وقت السيرفر، مش وقت الموبايل => مفيش غش
+    -- The time here is the server's, not the phone's => no cheating
     if now() < (v_msg.lock_info ->> 'unlock_at')::timestamptz then
       raise exception 'LOCKED_TIME';
     end if;
@@ -389,9 +389,9 @@ begin
     v_lng    := (v_msg.lock_info ->> 'lng')::double precision;
     v_radius := (v_msg.lock_info ->> 'radius_m')::double precision;
 
-    -- معادلة Haversine: المسافة بين نقطتين على سطح الكرة الأرضية بالمتر
-    -- 6371000 = نصف قطر الأرض بالمتر
-    -- radians(...) بتحول الدرجات لراديان لأن sin و cos بيشتغلوا بالراديان
+    -- Haversine formula: the distance in meters between two points on the Earth's surface
+    -- 6371000 = the Earth's radius in meters
+    -- radians(...) converts degrees to radians because sin and cos work in radians
     v_distance := 2 * 6371000 * asin(sqrt(
         power(sin(radians(p_lat - v_lat) / 2), 2)
       + cos(radians(v_lat)) * cos(radians(p_lat))
@@ -399,7 +399,7 @@ begin
     ));
 
     if v_distance > v_radius then
-      -- بنرجع المسافة الباقية في رسالة الخطأ علشان الموبايل يعرضها
+      -- Return the remaining distance in the error message so the phone can show it
       raise exception 'LOCKED_DISTANCE:%', round(v_distance - v_radius);
     end if;
     return v_key;
@@ -410,7 +410,7 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
--- تريجر: تحديث آخر رسالة في المحادثة (علشان ترتيب قايمة الشاتات)
+-- Trigger: update the conversation's last message (for ordering the chat list)
 -- ---------------------------------------------------------------------
 create or replace function public.chat_touch_conversation()
 returns trigger
@@ -422,7 +422,7 @@ begin
   update public.chat_conversations
   set last_message_at = new.created_at, last_message_id = new.id
   where id = new.conversation_id;
-  -- اللي بعت الرسالة أكيد قراها
+  -- Whoever sent the message has certainly read it
   update public.chat_conversation_members
   set last_read_at = greatest(last_read_at, new.created_at),
       last_delivered_at = greatest(last_delivered_at, new.created_at)
@@ -437,8 +437,8 @@ create trigger messages_touch_conversation
   for each row execute function public.chat_touch_conversation();
 
 -- ---------------------------------------------------------------------
--- منع المستخدم من تعديل حاجات مش من حقه في بروفايله (زي id)
--- وتحديث last_seen
+-- Stop the user from editing things they shouldn't in their profile (like id)
+-- and update last_seen
 -- ---------------------------------------------------------------------
 create or replace function public.chat_touch_last_seen()
 returns void
@@ -449,7 +449,7 @@ as $$
   update public.chat_profiles set last_seen_at = now() where id = auth.uid();
 $$;
 
--- الصلاحيات: الدوال للمستخدمين المسجلين بس
+-- Permissions: the functions are for signed-in users only
 revoke all on function public.chat_create_direct_conversation(uuid) from public, anon;
 revoke all on function public.chat_create_group(text, uuid[]) from public, anon;
 revoke all on function public.chat_add_group_members(uuid, uuid[]) from public, anon;
@@ -481,8 +481,8 @@ grant execute on function public.chat_unlock_message(uuid, double precision, dou
 grant execute on function public.chat_touch_last_seen() to authenticated;
 
 -- ---------------------------------------------------------------------
--- RPC: هل اسم المستخدم متاح؟ (بتتنادى من شاشة التسجيل قبل الدخول)
--- بترجع true/false بس — مابتكشفش أي بيانات تانية
+-- RPC: is the username available? (called from the sign-up screen before signing in)
+-- Returns only true/false — reveals no other data
 -- ---------------------------------------------------------------------
 create or replace function public.chat_username_available(p_username text)
 returns boolean

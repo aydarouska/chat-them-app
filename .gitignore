@@ -47,10 +47,10 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# مفاتيح المشروع (ماتترفعش على GitHub)
+# Project keys (never pushed to GitHub)
 env.json
 
-# ===== أسرار ومفاتيح — ماتترفعش على GitHub أبداً =====
+# ===== Secrets and keys — never pushed to GitHub =====
 env.json
 .env
 .env.*

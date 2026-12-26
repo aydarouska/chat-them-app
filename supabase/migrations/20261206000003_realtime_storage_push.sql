@@ -1,21 +1,21 @@
 -- =====================================================================
--- Chat Them — الـ Realtime والتخزين والإشعارات
+-- Chat Them — realtime, storage and notifications
 --
--- ليه Broadcast من الداتابيز بدل Postgres Changes؟
---   Postgres Changes بيفحص صلاحية كل رسالة لكل مشترك (بطيء مع العدد الكبير).
---   Broadcast من الداتابيز: التريجر بيبعت الحدث مرة واحدة على "قناة خاصة"
---   (private channel) والصلاحية بتتفحص مرة واحدة وقت الاشتراك.
---   ده الأسلوب اللي Supabase بتنصح بيه للتطبيقات الكبيرة.
+-- Why broadcast from the database instead of Postgres Changes?
+--   Postgres Changes checks permission for every message and every subscriber (slow at large scale).
+--   Broadcast from the database: the trigger sends the event once on a private channel,
+--   and permission is checked once, at subscription time.
+--   This is the approach Supabase recommends for large apps.
 --
--- أسماء القنوات:
---   conv:<conversation_id>  => أحداث محادثة معينة (رسايل، قراءة، كتابة، ورقة مشتركة)
---   user:<user_id>          => أحداث خاصة بالمستخدم (تحديث قايمة الشاتات)
---   online                  => مين متصل دلوقتي (Presence)
+-- Channel names:
+--   conv:<conversation_id>  => events of one conversation (messages, reads, typing, shared note)
+--   user:<user_id>          => events private to the user (chat list updates)
+--   online                  => who is online now (Presence)
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
--- هل المستخدم الحالي يقدر يدخل القناة دي؟
--- بنستخدم exception علشان لو اسم القناة فيه uuid غلط مايوقعش الاستعلام
+-- Can the current user join this channel?
+-- The exception handler stops a channel name with an invalid uuid from breaking the query
 -- ---------------------------------------------------------------------
 create or replace function public.chat_can_access_topic(p_topic text)
 returns boolean
@@ -32,7 +32,7 @@ begin
     return true;
   end if;
   if split_part(p_topic, ':', 1) = 'conv' then
-    -- split_part(..., 2) = الجزء اللي بعد "conv:" وهو id المحادثة
+    -- split_part(..., 2) = the part after "conv:", which is the conversation id
     return public.chat_is_member(split_part(p_topic, ':', 2)::uuid);
   end if;
   return false;
@@ -41,14 +41,14 @@ exception when others then
 end;
 $$;
 
--- صلاحية الاستقبال من القنوات الخاصة
+-- Permission to receive from private channels
 drop policy if exists chat_them_realtime_select on realtime.messages;
 create policy chat_them_realtime_select on realtime.messages
   for select to authenticated
   using (public.chat_can_access_topic(realtime.topic()));
 
--- صلاحية الإرسال من الموبايل (مؤشر الكتابة، المسودة اللايف، التواجد)
--- ممنوع الموبايل يبعت على قناة user: غير بتاعته، وممنوع يبعت أحداث الرسايل نفسها
+-- Permission to send from the phone (typing indicator, live draft, presence)
+-- The phone may only send on channels it can join: its own user: channel, its conversations and online
 drop policy if exists chat_them_realtime_insert on realtime.messages;
 create policy chat_them_realtime_insert on realtime.messages
   for insert to authenticated
@@ -58,8 +58,8 @@ create policy chat_them_realtime_insert on realtime.messages
   );
 
 -- ---------------------------------------------------------------------
--- تريجر: لما رسالة جديدة تتسجل => ابعتها لكل اللي فاتحين المحادثة
--- + نبه كل عضو على قناته الخاصة علشان قايمة الشاتات تتحدث
+-- Trigger: when a new message is saved => send it to everyone who has the conversation open
+-- + notify each member on their private channel so the chat list updates
 -- ---------------------------------------------------------------------
 create or replace function public.chat_broadcast_message()
 returns trigger
@@ -85,7 +85,7 @@ begin
   end if;
   return new;
 exception when others then
-  -- لو الـ Realtime وقع لأي سبب، الرسالة نفسها لازم تتسجل عادي
+  -- If Realtime fails for any reason, the message itself must still be saved
   raise warning 'broadcast_message failed: %', sqlerrm;
   return new;
 end;
@@ -96,7 +96,7 @@ create trigger messages_broadcast
   after insert or update on public.chat_messages
   for each row execute function public.chat_broadcast_message();
 
--- تريجر: علامات الوصول/القراءة اتغيرت => ابعتها (علشان الصح الزرقا تظهر لايف)
+-- Trigger: delivery/read marks changed => send them (so the blue ticks show live)
 create or replace function public.chat_broadcast_receipt()
 returns trigger
 language plpgsql
@@ -104,7 +104,7 @@ security definer
 set search_path = public
 as $$
 begin
-  -- بنبعت بس لو العلامات اتحركت فعلًا (مش أي تعديل تاني زي الكتم)
+  -- Only send if the marks actually moved (not on other changes such as muting)
   if new.last_read_at is distinct from old.last_read_at
      or new.last_delivered_at is distinct from old.last_delivered_at
      or new.live_typing_opt_in is distinct from old.live_typing_opt_in then
@@ -128,7 +128,7 @@ create trigger members_broadcast_receipt
   after update on public.chat_conversation_members
   for each row execute function public.chat_broadcast_receipt();
 
--- تريجر: عضو اتضاف => نبهه على قناته علشان الجروب يظهر عنده فورًا
+-- Trigger: a member was added => notify them on their channel so the group shows up right away
 create or replace function public.chat_broadcast_membership()
 returns trigger
 language plpgsql
@@ -150,7 +150,7 @@ create trigger members_broadcast_insert
   after insert on public.chat_conversation_members
   for each row execute function public.chat_broadcast_membership();
 
--- تريجر: عملية جديدة على الورقة المشتركة
+-- Trigger: new operation on the shared note
 create or replace function public.chat_broadcast_note_op()
 returns trigger
 language plpgsql
@@ -170,7 +170,7 @@ create trigger note_ops_broadcast
   after insert on public.chat_note_ops
   for each row execute function public.chat_broadcast_note_op();
 
--- تريجر: رياكشن اتضاف/اتشال
+-- Trigger: a reaction was added/removed
 create or replace function public.chat_broadcast_reaction()
 returns trigger
 language plpgsql
@@ -181,7 +181,7 @@ declare
   v_row  public.chat_reactions;
   v_conv uuid;
 begin
-  -- في الحذف NEW بيبقى فاضي، فبناخد OLD
+  -- On delete NEW is empty, so take OLD
   if tg_op = 'DELETE' then v_row := old; else v_row := new; end if;
   select conversation_id into v_conv from public.chat_messages where id = v_row.message_id;
   perform realtime.send(
@@ -200,11 +200,11 @@ create trigger reactions_broadcast
   for each row execute function public.chat_broadcast_reaction();
 
 -- ---------------------------------------------------------------------
--- التخزين: bucket خاص للميديا (الملفات نفسها متشفرة قبل الرفع)
--- المسار: <conversation_id>/<file_id>
+-- Storage: a private bucket for media (the files are encrypted before upload)
+-- Path: <conversation_id>/<file_id>
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('chat-media', 'chat-media', false, 52428800)  -- 50 ميجا كحد أقصى للملف
+values ('chat-media', 'chat-media', false, 52428800)  -- 50 MB maximum per file
 on conflict (id) do nothing;
 
 drop policy if exists chat_media_select on storage.objects;
@@ -212,7 +212,7 @@ create policy chat_media_select on storage.objects
   for select to authenticated
   using (
     bucket_id = 'chat-media'
-    -- (storage.foldername(name))[1] = أول فولدر في المسار = id المحادثة
+    -- (storage.foldername(name))[1] = the first folder in the path = the conversation id
     and public.chat_can_access_topic('conv:' || (storage.foldername(name))[1])
   );
 
@@ -224,7 +224,7 @@ create policy chat_media_insert on storage.objects
     and public.chat_can_access_topic('conv:' || (storage.foldername(name))[1])
   );
 
--- bucket عام لصور البروفايل
+-- Public bucket for profile pictures
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('chat-avatars', 'chat-avatars', true, 5242880)
 on conflict (id) do nothing;
@@ -240,9 +240,9 @@ create policy chat_avatars_update on storage.objects
   using (bucket_id = 'chat-avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ---------------------------------------------------------------------
--- الإشعارات: الداتابيز بتنادي Edge Function اسمها push
--- محتاجين pg_net (لإرسال HTTP) و pg_cron (للتذكيرات كل دقيقة)
--- كل حاجة هنا ملفوفة بـ exception علشان المشروع يشتغل حتى لو الإضافات مش مفعلة
+-- Notifications: the database calls an Edge Function named push
+-- This needs pg_net (to send HTTP) and pg_cron (for the every-minute reminders)
+-- Everything here is wrapped in an exception handler so the project works even if the extensions are not enabled
 -- ---------------------------------------------------------------------
 do $$
 begin
@@ -251,7 +251,7 @@ exception when others then
   raise notice 'pg_net not available — push disabled until you enable it';
 end $$;
 
--- دالة مساعدة: نداء دالة الإشعارات
+-- Helper: call the push function
 create or replace function chat_private.call_push(p_body jsonb)
 returns void
 language plpgsql
@@ -262,7 +262,7 @@ declare
   v_url    text := (select value from chat_private.settings where key = 'push_url');
   v_secret text := (select value from chat_private.settings where key = 'push_secret');
 begin
-  -- لو الإعدادات مش موجودة لسه => مفيش إشعارات (من غير ما نوقف أي حاجة)
+  -- If the settings are not there yet => no notifications (without stopping anything)
   if v_url is null or v_secret is null then return; end if;
   perform net.http_post(
     url     := v_url,
@@ -294,7 +294,7 @@ create trigger messages_push
   for each row execute function public.chat_notify_new_message();
 
 -- ---------------------------------------------------------------------
--- "ارد بعدين": كل دقيقة نشوف التذكيرات اللي جه وقتها ونبعت إشعار
+-- "Reply later": every minute, look for reminders that are due and send a notification
 -- ---------------------------------------------------------------------
 create or replace function public.chat_dispatch_due_reminders()
 returns integer
@@ -310,8 +310,8 @@ begin
     select * from public.chat_reminders
     where not notified and not done and remind_at <= now()
     order by remind_at
-    limit 500                     -- حد أقصى في الدورة الواحدة علشان منضغطش السيرفر
-    for update skip locked        -- لو دورتين اشتغلوا مع بعض محدش ياخد نفس التذكير
+    limit 500                     -- A cap per run so we don't overload the server
+    for update skip locked        -- If two runs overlap, neither takes the same reminder
   loop
     perform chat_private.call_push(jsonb_build_object('type', 'reminder', 'reminder_id', v_row.id));
     update public.chat_reminders set notified = true where id = v_row.id;

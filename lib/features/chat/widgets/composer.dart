@@ -10,8 +10,8 @@ import 'package:record/record.dart';
 import '../../../core/formatters.dart';
 import '../../../data/models.dart';
 
-/// تصغير عينات الصوت لعدد ثابت من الأعمدة (40) علشان الموجة تبان حلوة
-/// بناخد أعلى قيمة في كل مجموعة (مش المتوسط) علشان الكلام يبان واضح
+/// Reduce the audio samples to a fixed number of bars (40) so the waveform looks good
+/// Take the highest value in each group (not the average) so speech stands out clearly
 List<double> downsampleLevels(List<double> levels, int target) {
   if (levels.isEmpty) return List.filled(target, 0.2);
   if (levels.length <= target) return levels;
@@ -23,12 +23,12 @@ List<double> downsampleLevels(List<double> levels, int target) {
   });
 }
 
-/// اختيارات زرار المرفقات
+/// Attachment button options
 enum AttachAction { image, camera, file, geo, capsule, note }
 
 /// =====================================================================
-/// خانة الكتابة: نص + مرفقات + تسجيل فويس نوت
-/// التسجيل: دوسة تبدأ، ودوسة تبعت، وزرار سلة للإلغاء
+/// Compose bar: text + attachments + voice note recording
+/// Recording: tap to start, tap to send, and a trash button to cancel
 /// =====================================================================
 class Composer extends StatefulWidget {
   const Composer({
@@ -42,7 +42,7 @@ class Composer extends StatefulWidget {
     this.onCancelReply,
   });
 
-  /// بترجع true لو الرسالة اتبعتت (نفضي الخانة)، و false لو المستخدم عايز يعدّل
+  /// Returns true if the message was sent (clear the field), false if the user wants to edit it
   final Future<bool> Function(String text) onSendText;
   final void Function(String text) onChanged;
   final void Function(AttachAction action) onAttach;
@@ -84,7 +84,7 @@ class _ComposerState extends State<Composer> {
     setState(() => _sending = true);
     try {
       final sent = await widget.onSendText(value);
-      // لو فحص النبرة رجّع إن المستخدم عايز يعدّل، النص يفضل في الخانة زي ما هو
+      // If the tone check says the user wants to edit, the text stays in the field as it is
       if (sent) {
         _text.clear();
         widget.onChanged('');
@@ -94,7 +94,7 @@ class _ComposerState extends State<Composer> {
     }
   }
 
-  // ------------------------------- التسجيل -------------------------------
+  // ------------------------------- Recording -------------------------------
 
   Future<void> _startRecording() async {
     if (!await _recorder.hasPermission()) {
@@ -105,13 +105,13 @@ class _ComposerState extends State<Composer> {
     }
     final dir = await getTemporaryDirectory();
     final path = p.join(dir.path, 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a');
-    // AAC بمعدل 64kbps: جودة صوت ممتازة للكلام وحجم صغير (~ 480KB للدقيقة)
+    // AAC at 64kbps: excellent quality for speech and a small size (~ 480KB per minute)
     await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000, numChannels: 1), path: path);
 
     _levels.clear();
     _ampSub = _recorder.onAmplitudeChanged(const Duration(milliseconds: 100)).listen((a) {
-      // الصوت بيوصل بالديسيبل (من -160 صمت تام لـ 0 أعلى صوت)
-      // بنحوله لرقم من 0 لـ 1: أي حاجة أقل من -50 تعتبر صمت
+      // The level comes in decibels (from -160 for total silence to 0 for the loudest)
+      // Convert it to a number from 0 to 1: anything below -50 counts as silence
       final normalized = ((a.current + 50) / 50).clamp(0.0, 1.0);
       setState(() => _levels.add(normalized));
     });
@@ -132,12 +132,12 @@ class _ComposerState extends State<Composer> {
       _elapsed = Duration.zero;
     });
     if (!send || path == null) return;
-    // تسجيل أقل من ثانية غالبًا دوسة بالغلط
+    // A recording under one second is usually an accidental tap
     if (duration.inMilliseconds < 800) return;
     await widget.onVoice(File(path), duration.inMilliseconds, downsampleLevels(_levels, 40));
   }
 
-  // ------------------------------- الواجهة -------------------------------
+  // ------------------------------- UI -------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +187,7 @@ class _ComposerState extends State<Composer> {
                     const SizedBox(width: 8),
                     Text(Fmt.duration(_elapsed)),
                     const SizedBox(width: 12),
-                    // آخر 30 عينة كموجة لايف وإنت بتسجل
+                    // The last 30 samples as a live waveform while recording
                     Expanded(
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
@@ -195,7 +195,7 @@ class _ComposerState extends State<Composer> {
                           for (final l in _levels.skip(max(0, _levels.length - 30)))
                             Container(
                               width: 3,
-                              height: 4 + l * 24, // أقل طول 4 بكسل وأقصى 28
+                              height: 4 + l * 24, // Minimum height 4 pixels, maximum 28
                               margin: const EdgeInsets.symmetric(horizontal: 1),
                               decoration: BoxDecoration(color: scheme.error, borderRadius: BorderRadius.circular(2)),
                             ),

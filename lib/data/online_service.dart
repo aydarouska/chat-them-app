@@ -4,10 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// =====================================================================
-/// "متصل الآن" بالـ Presence
-/// كل موبايل فاتح التطبيق بيعلن نفسه على قناة online،
-/// والـ Realtime بيشيله تلقائيًا لما الاتصال يقطع (حتى لو التطبيق اتقفل فجأة).
-/// المستخدم اللي قافل "آخر ظهور" مابيعلنش نفسه أصلًا (خصوصية).
+/// "Online now" using Presence
+/// Every phone with the app open announces itself on the online channel,
+/// and Realtime removes it automatically when the connection drops (even if the app closes suddenly).
+/// A user who turned off "last seen" never announces themselves (privacy).
 /// =====================================================================
 class OnlineService extends ChangeNotifier {
   OnlineService(this._client);
@@ -33,7 +33,7 @@ class OnlineService extends ChangeNotifier {
       }
     });
 
-    // نبض كل دقيقة يحدّث "آخر ظهور" في الداتابيز (علشان يبان بعد ما أقفل)
+    // A heartbeat every minute updates "last seen" in the database (so it shows after I leave)
     if (announce) {
       unawaited(_touch());
       _heartbeat = Timer.periodic(const Duration(minutes: 1), (_) => _touch());
@@ -50,7 +50,7 @@ class OnlineService extends ChangeNotifier {
     final ch = _channel;
     if (ch == null) return;
     final ids = <String>{};
-    // كل مفتاح في الـ presence = مستخدم، وجواه قايمة أجهزته المتصلة
+    // Each presence key = a user, holding the list of their connected devices
     for (final state in ch.presenceState()) {
       ids.add(state.key);
     }

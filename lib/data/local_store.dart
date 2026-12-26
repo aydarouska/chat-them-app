@@ -6,13 +6,13 @@ import 'package:sqflite/sqflite.dart';
 import 'models.dart';
 
 /// =====================================================================
-/// التخزين المحلي (Offline-first) بـ SQLite
+/// Local storage (offline-first) with SQLite
 ///
-/// جدولين:
-///  - messages: كاش للرسايل (الصف من السيرفر + المحتوى بعد فكه)
-///    => الشات بيفتح فورًا من غير نت، وبعدين بنجيب الجديد بس.
-///  - outbox: طابور الرسايل اللي لسه ماتبعتتش
-///    => تكتب وإنت في الأسانسير، وأول ما النت يرجع تتبعت لوحدها.
+/// Two tables:
+///  - messages: message cache (the server row + the decrypted content)
+///    => The chat opens instantly without a connection, then we fetch only what is new.
+///  - outbox: queue of messages not sent yet
+///    => Write in the elevator, and it sends itself once the connection is back.
 /// =====================================================================
 class LocalStore {
   LocalStore(this.db);
@@ -40,7 +40,7 @@ class LocalStore {
         payload_json TEXT,                -- المحتوى بعد فك التشفير
         content_key TEXT                  -- مفتاح المحتوى (Base64) للميديا والورقة المشتركة
       )''');
-    // فهرس علشان جلب رسايل محادثة مترتبة بالوقت يبقى سريع
+    // Index that makes fetching a conversation's messages in time order fast
     await db.execute('CREATE INDEX idx_msg_conv ON messages(owner_id, conversation_id, created_at)');
     await db.execute('''
       CREATE TABLE outbox (
@@ -56,7 +56,7 @@ class LocalStore {
       )''');
   }
 
-  // ------------------------------- الكاش -------------------------------
+  // ------------------------------- Cache -------------------------------
 
   Future<void> upsertMessage(String ownerId, ChatMessage m) async {
     await db.insert(
@@ -74,7 +74,7 @@ class LocalStore {
     );
   }
 
-  /// آخر [limit] رسالة في المحادثة (أو اللي قبل [before] للتحميل لورا)
+  /// The last [limit] messages in the conversation (or the ones before [before] when loading older ones)
   Future<List<ChatMessage>> messages(String ownerId, String conversationId, {int limit = 60, DateTime? before}) async {
     final rows = await db.query(
       'messages',
@@ -83,11 +83,11 @@ class LocalStore {
       orderBy: 'created_at DESC',
       limit: limit,
     );
-    // reversed علشان ترجع من الأقدم للأحدث (زي ما بتتعرض)
+    // reversed so they come back oldest to newest (the way they are displayed)
     return rows.reversed.map(_fromCache).toList();
   }
 
-  /// آخر رسالة متخزنة في كل محادثة (لمعاينة قايمة الشاتات من غير نت)
+  /// Last stored message of each conversation (for the offline chat list preview)
   Future<ChatMessage?> lastMessage(String ownerId, String conversationId) async {
     final rows = await db.query('messages',
         where: 'owner_id = ? AND conversation_id = ?',
@@ -113,7 +113,7 @@ class LocalStore {
     return m;
   }
 
-  // ------------------------------- الطابور -------------------------------
+  // ------------------------------- Outbox -------------------------------
 
   Future<void> enqueue(String ownerId, ChatMessage m, {String? rpc, Map<String, dynamic>? rowOverride}) async {
     await db.insert(

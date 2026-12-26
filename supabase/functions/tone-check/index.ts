@@ -1,20 +1,20 @@
 // =====================================================================
-// Edge Function: tone-check — "فحص النبرة قبل الإرسال"
-// الموبايل بيبعت نص الرسالة قبل ما يشفرها، والدالة بتسأل Claude:
-// هل الرسالة دي ممكن تتفهم إنها عصبية أو جارحة؟ ولو آه، اقترح صياغة أهدى.
+// Edge Function: tone-check — "check the tone before sending"
+// The phone sends the message text before encrypting it, and the function asks Claude:
+// could this message come across as angry or hurtful? If so, suggest a calmer wording.
 //
-// خصوصية: الميزة اختيارية (المستخدم بيشغلها من الإعدادات)،
-// والنص مابيتخزنش في أي مكان — بيتبعت للـ AI ويرجع.
+// Privacy: the feature is optional (the user turns it on in the settings),
+// and the text is not stored anywhere — it goes to the AI and comes back.
 // =====================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-// الهيدرز دي علشان الطلب يشتغل من أي مكان (CORS)
+// These headers let the request work from anywhere (CORS)
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// شكل الرد اللي بنرجعه للموبايل
+// The shape of the reply sent back to the phone
 type ToneResult = {
   verdict: "ok" | "harsh";
   reason: string;
@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
   try {
-    // 1) نتأكد إن اللي بيكلم الدالة مستخدم مسجل (مش أي حد من بره)
+    // 1) Make sure the caller is a signed-in user (not just anyone)
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: "unauthorized" }, 401);
 
     const { text } = await req.json();
-    // رسايل قصيرة جدًا مالهاش لازمة نفحصها، والطويلة جدًا بنقصها علشان التكلفة
+    // Very short messages aren't worth checking, and very long ones are trimmed to limit the cost
     if (typeof text !== "string" || text.trim().length < 4) {
       return json({ verdict: "ok", reason: "", suggestion: null } satisfies ToneResult);
     }
@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
     const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
     if (!apiKey) return json({ verdict: "ok", reason: "tone check not configured", suggestion: null });
 
-    // 2) نسأل Claude ونطلب منه يرد JSON بس
+    // 2) Ask Claude and request a JSON-only reply
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
@@ -66,13 +66,13 @@ Deno.serve(async (req) => {
     });
 
     if (!res.ok) {
-      // لو الـ AI مش متاح، مانوقفش المستخدم — نعديها كأنها تمام
+      // If the AI is unavailable, don't block the user — let it through as if it were fine
       return json({ verdict: "ok", reason: "", suggestion: null } satisfies ToneResult);
     }
 
     const body = await res.json();
     const raw: string = body?.content?.[0]?.text ?? "{}";
-    // أحيانًا الموديل بيحط الـ JSON جوه ``` — بناخد من أول { لآخر }
+    // The model sometimes puts the JSON inside ``` — take from the first { to the last }
     const jsonText = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
     const parsed = JSON.parse(jsonText) as Partial<ToneResult>;
 

@@ -1,4 +1,4 @@
-# CI: مع كل push أو Pull Request بنتأكد إن الكود سليم والتستات شغالة
+# CI: on every push or pull request, check that the code is sound and the tests pass
 name: CI
 
 on:
@@ -30,7 +30,7 @@ jobs:
         run: flutter test --coverage
 
   database:
-    # بنطبق الـ migrations على Postgres حقيقي ونشغل سيناريو اختبار الصلاحيات
+    # Apply the migrations to a real Postgres and run the permissions test scenario
     runs-on: ubuntu-latest
     services:
       postgres:

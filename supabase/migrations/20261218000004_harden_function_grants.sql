@@ -1,11 +1,11 @@
 -- =====================================================================
--- Chat Them — تقفيل صلاحيات الدوال (بعد فحص الأمان بتاع Supabase)
--- في Postgres أي دالة جديدة بتاخد صلاحية تشغيل لـ public تلقائيًا،
--- يعني ممكن تتنادي من الـ API على /rest/v1/rpc/... حتى لو مش معمولة لكده.
+-- Chat Them — lock down function permissions (after Supabase's security check)
+-- In Postgres every new function is executable by public by default,
+-- so it could be called through the API at /rest/v1/rpc/... even if it isn't meant to be.
 -- =====================================================================
 
--- دوال التريجرز: بتشتغل لوحدها مع الإدخال/التعديل، ومحدش محتاج يناديها من الـ API
--- (التريجر بيشتغل حتى لو الصلاحية دي اتشالت، فمفيش أي حاجة هتبوظ)
+-- Trigger functions: they run on their own on insert/update, and nobody needs to call them from the API
+-- (the trigger still runs without this permission, so nothing breaks)
 revoke execute on function public.chat_broadcast_message()    from public, anon, authenticated;
 revoke execute on function public.chat_broadcast_receipt()    from public, anon, authenticated;
 revoke execute on function public.chat_broadcast_membership() from public, anon, authenticated;
@@ -13,8 +13,8 @@ revoke execute on function public.chat_broadcast_note_op()    from public, anon,
 revoke execute on function public.chat_broadcast_reaction()   from public, anon, authenticated;
 revoke execute on function public.chat_notify_new_message()   from public, anon, authenticated;
 
--- دوال الصلاحيات بتتنادي من جوه الـ RLS بصلاحية المستخدم المسجل،
--- فلازم authenticated يفضل معاه صلاحية التشغيل، بس الزائر (anon) مالوش لازمة بيها
+-- The permission helpers are called from inside RLS as the signed-in user,
+-- so authenticated must keep execute permission, but a visitor (anon) has no need for it
 revoke execute on function public.chat_is_member(uuid)        from public, anon;
 revoke execute on function public.chat_is_admin(uuid)         from public, anon;
 revoke execute on function public.chat_can_access_topic(text) from public, anon;

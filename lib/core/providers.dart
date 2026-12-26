@@ -11,15 +11,15 @@ import '../data/online_service.dart';
 import '../data/push_service.dart';
 
 /// =====================================================================
-/// الـ Providers (Riverpod) — كل خدمة بتتعمل مرة واحدة وتتشارك في التطبيق
+/// Providers (Riverpod) — each service is created once and shared across the app
 /// =====================================================================
 
 final supabaseProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
 
-/// بيتعمله override في main بعد فتح الداتابيز المحلية
+/// Overridden in main after the local database is opened
 final localStoreProvider = Provider<LocalStore>((ref) => throw UnimplementedError());
 
-/// حالة تسجيل الدخول — بيتغير لما المستخدم يدخل أو يخرج
+/// Auth state — changes when the user signs in or out
 final authStateProvider = StreamProvider<AuthState>((ref) {
   return ref.watch(supabaseProvider).auth.onAuthStateChange;
 });
@@ -39,12 +39,12 @@ final chatServiceProvider = Provider<ChatService>((ref) {
 
 final onlineProvider = ChangeNotifierProvider<OnlineService>((ref) => OnlineService(ref.watch(supabaseProvider)));
 
-/// تجهيز الجلسة بعد الدخول: المفاتيح + القنوات + التواجد
-/// بيتعاد تلقائيًا لو المستخدم اتغير (key = user id)
+/// Session setup after sign-in: keys + channels + presence
+/// Re-created automatically if the user changes (key = user id)
 final sessionReadyProvider = FutureProvider.family<void, String>((ref, userId) async {
   final chat = ref.read(chatServiceProvider);
   final online = ref.read(onlineProvider);
-  // بنسجل التنظيف قبل أي await علشان لو حصل خطأ في النص القنوات برضه تتقفل
+  // Register cleanup before any await, so the channels are closed even if something fails halfway
   ref.onDispose(() {
     chat.stop();
     online.stop();
@@ -54,7 +54,7 @@ final sessionReadyProvider = FutureProvider.family<void, String>((ref, userId) a
   await online.start(announce: me.showLastSeen);
 });
 
-/// إعدادات المستخدم المحلية (فحص النبرة...) محفوظة في المخزن الآمن
+/// The user's local settings (tone check...), kept in secure storage
 class SettingsController extends ChangeNotifier {
   static const _storage = FlutterSecureStorage();
   static const _toneKey = 'chat_them_tone_check';

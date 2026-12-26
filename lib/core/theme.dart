@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// ألوان وثيم التطبيق — هوية Chat Them: بنفسجي غامق مع لمسة تركواز
+/// App colors and theme — the Chat Them identity: deep purple with a touch of turquoise
 class AppTheme {
   AppTheme._();
 
   static const seed = Color(0xFF5B3CC4);
   static const accent = Color(0xFF14B8A6);
-  static const readTick = Color(0xFF38BDF8); // لون الصح الزرقا
+  static const readTick = Color(0xFF38BDF8); // Color of the blue ticks
 
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);
@@ -16,7 +16,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      // خط Cairo لو متضاف، وإلا الخط الافتراضي للنظام (بيدعم العربي)
+      // Cairo font if bundled, otherwise the system default (which supports Arabic)
       fontFamilyFallback: const ['Cairo', 'Roboto'],
       appBarTheme: AppBarTheme(
         centerTitle: false,
@@ -40,7 +40,7 @@ class AppTheme {
     );
   }
 
-  /// لون فقاعة رسايلي ورسايل الآخرين
+  /// Bubble colors for my messages and other people's
   static Color myBubble(BuildContext context) => Theme.of(context).colorScheme.primaryContainer;
   static Color otherBubble(BuildContext context) => Theme.of(context).colorScheme.surfaceContainerHighest;
 }

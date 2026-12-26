@@ -9,9 +9,9 @@ import '../../data/models.dart';
 import '../chat/chat_controller.dart';
 
 /// =====================================================================
-/// فقاعة الرسالة المقفولة (📍 بمكان / ⏳ كبسولة زمنية)
-/// المحتوى متشفر بمفتاح محفوظ على السيرفر، والسيرفر مابيسلمهوش
-/// غير لما الشرط يتحقق (المكان أو الميعاد) — يعني مفيش طريقة للغش من الموبايل.
+/// Locked message bubble (📍 at a place / ⏳ time capsule)
+/// The content is encrypted with a key kept on the server, which only releases it
+/// once the condition is met (place or time) — so there is no way to cheat from the phone.
 /// =====================================================================
 class LockedBubble extends StatefulWidget {
   const LockedBubble({super.key, required this.message, required this.controller, required this.mine});
@@ -34,7 +34,7 @@ class _LockedBubbleState extends State<LockedBubble> {
   @override
   void initState() {
     super.initState();
-    // عداد الكبسولة بيتحدث كل ثانية لحد ما تتفتح
+    // The capsule countdown updates every second until it opens
     if (!isGeo && m.payload == null) {
       _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
@@ -100,7 +100,7 @@ class _LockedBubbleState extends State<LockedBubble> {
       ),
     ]);
 
-    // اتفتحت (أو أنا اللي باعتها)
+    // Opened (or I am the sender)
     if (m.payload != null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         header,
@@ -115,7 +115,7 @@ class _LockedBubbleState extends State<LockedBubble> {
       ]);
     }
 
-    // لسه مقفولة
+    // Still locked
     final remaining = unlockAt?.difference(DateTime.now().toUtc());
     final timeReached = !isGeo && remaining != null && remaining.isNegative;
 

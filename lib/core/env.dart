@@ -1,12 +1,12 @@
-/// إعدادات البيئة — بتتقري وقت البناء من ملف env.json
-/// التشغيل: flutter run --dart-define-from-file=env.json
-/// كده المفاتيح مابتتكتبش في الكود ومابتترفعش على GitHub.
+/// Environment settings — read at build time from env.json
+/// Run with: flutter run --dart-define-from-file=env.json
+/// This way the keys are never written in the code or pushed to GitHub.
 class Env {
   Env._();
 
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
-  /// هل المفاتيح موجودة؟ لو لأ بنعرض شاشة توضح للمطور يعمل إيه
+  /// Are the keys present? If not, we show a screen telling the developer what to do
   static bool get isConfigured => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 }

@@ -44,9 +44,9 @@
   <title>Chat Them</title>
   <link rel="manifest" href="manifest.json">
   <script>
-    // مكتبة Supabase بتبلّغ التابات المفتوحة على نفس الدومين بأي دخول أو خروج، عن طريق قناة اسمها من اسم المشروع.
-    // تطبيق الحجز على نفس المشروع والدومين، فلو الاتنين مفتوحين دخول واحد هيغيّر حساب التاني.
-    // فبنزود اسم الشات قدام القنوات اللي بتبدأ بـ sb- بس، وباقي القنوات بتفضل زي ما هي
+    // The Supabase library announces every sign-in or sign-out to open tabs on the same domain, over a channel named after the project.
+    // The booking app is on the same project and domain, so with both open, signing in to one would change the other's account.
+    // So we prefix the chat's name to channels that start with sb- only, and leave the other channels as they are
     const NativeBroadcastChannel = window.BroadcastChannel;
     window.BroadcastChannel = class extends NativeBroadcastChannel {
       constructor(name) {

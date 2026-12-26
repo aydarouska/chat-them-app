@@ -8,7 +8,7 @@ import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../home/chat_list_controller.dart';
 
-/// الإعدادات: البروفايل، الخصوصية، فحص النبرة، الخروج
+/// Settings: profile, privacy, tone check, sign out
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -54,7 +54,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (x == null) return;
     final client = ref.read(supabaseProvider);
     final uid = client.auth.currentUser!.id;
-    // اسم ملف جديد كل مرة علشان الكاش القديم مايفضلش يعرض الصورة القديمة
+    // A new file name every time so the old cache doesn't keep showing the old picture
     final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.jpg';
     await client.storage.from('chat-avatars').uploadBinary(
           path,
@@ -69,7 +69,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _logout() async {
     final uid = ref.read(chatServiceProvider).myId;
     await ref.read(pushServiceProvider).clearToken();
-    // نقفل القنوات ونمسح حالة المستخدم الحالي علشان مايتسربش حاجة للحساب اللي بعده
+    // Close the channels and clear the current user's state so nothing leaks to the next account
     ref.invalidate(sessionReadyProvider(uid));
     ref.invalidate(chatListProvider);
     await ref.read(supabaseProvider).auth.signOut();

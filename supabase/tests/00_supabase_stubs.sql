@@ -1,4 +1,4 @@
--- محاكاة بسيطة لبيئة Supabase (auth + realtime + storage) علشان نختبر الـ migrations على Postgres عادي في الـ CI
+-- A simple stand-in for the Supabase environment (auth + realtime + storage) so the migrations can be tested on plain Postgres in CI
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;

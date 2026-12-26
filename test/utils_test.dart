@@ -21,7 +21,7 @@ void main() {
       final ids = List.generate(500, (_) => UuidV7.generate(now: fixed));
       final sorted = [...ids]..sort();
       expect(ids, sorted);
-      expect(ids.toSet().length, ids.length); // مفيش تكرار
+      expect(ids.toSet().length, ids.length); // no duplicates
     });
 
     test('نقدر نطلع الوقت من الـ id', () {

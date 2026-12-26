@@ -13,7 +13,7 @@ import '../../exclusive/locked_bubble.dart';
 import '../chat_controller.dart';
 import 'voice_player.dart';
 
-/// فقاعة الرسالة — بتعرض أي نوع رسالة + الرد + الوقت + علامات القراءة + الرياكشنز
+/// Message bubble — shows any message kind + the reply + time + read marks + reactions
 class MessageBubble extends StatelessWidget {
   const MessageBubble({
     super.key,
@@ -38,10 +38,10 @@ class MessageBubble extends StatelessWidget {
     final reply = controller.byId(message.replyTo);
 
     return Align(
-      // في الواجهة العربية: رسايلي ناحية الشمال (end) والآخرين ناحية اليمين (start) زي واتساب
+      // In the Arabic UI: my messages on the left (end) and other people's on the right (start), like WhatsApp
       alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
       child: ConstrainedBox(
-        // الفقاعة ماتعديش 78% من عرض الشاشة علشان القراءة تبقى مريحة
+        // The bubble never exceeds 78% of the screen width, for comfortable reading
         constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
         child: Column(
           crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -56,7 +56,7 @@ class MessageBubble extends StatelessWidget {
                   borderRadius: BorderRadiusDirectional.only(
                     topStart: const Radius.circular(18),
                     topEnd: const Radius.circular(18),
-                    // الركن اللي ناحية صاحب الرسالة بيبقى أصغر (شكل "الديل")
+                    // The corner on the sender's side is smaller (the "tail" shape)
                     bottomStart: Radius.circular(mine ? 18 : 4),
                     bottomEnd: Radius.circular(mine ? 4 : 18),
                   ),
@@ -105,7 +105,7 @@ class MessageBubble extends StatelessWidget {
     );
   }
 
-  /// تجميع الرياكشنز: ❤️2 😂1
+  /// Group the reactions: ❤️2 😂1
   String _reactionSummary(Map<String, String> r) {
     final counts = <String, int>{};
     for (final e in r.values) {
@@ -115,7 +115,7 @@ class MessageBubble extends StatelessWidget {
   }
 }
 
-/// ✓ / ✓✓ / ✓✓ أزرق / ساعة / علامة تعجب
+/// ✓ / ✓✓ / blue ✓✓ / clock / exclamation mark
 class StatusTicks extends StatelessWidget {
   const StatusTicks({super.key, required this.status});
   final DeliveryStatus status;
@@ -163,7 +163,7 @@ class _ReplyPreview extends StatelessWidget {
   }
 }
 
-/// المحتوى نفسه حسب النوع
+/// The content itself, by kind
 class _Content extends StatelessWidget {
   const _Content({required this.message, required this.controller, required this.mine});
   final ChatMessage message;
@@ -211,7 +211,7 @@ class _ImageContent extends ConsumerStatefulWidget {
 }
 
 class _ImageContentState extends ConsumerState<_ImageContent> {
-  // بنحفظ الـ Future مرة واحدة علشان الصورة ماتتحملش تاني مع كل إعادة رسم
+  // Keep the Future once so the image isn't loaded again on every rebuild
   late final Future<File?> _file = ref.read(mediaServiceProvider).fileFor(widget.message);
 
   ChatMessage get message => widget.message;
@@ -224,7 +224,7 @@ class _ImageContentState extends ConsumerState<_ImageContent> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        // بنحجز مكان الصورة بنسبة أبعادها الحقيقية قبل ما تتحمل => الشات مايتنططش
+        // Reserve the image's space at its real aspect ratio before it loads => the chat doesn't jump
         child: AspectRatio(
           aspectRatio: (w / h).clamp(0.6, 1.8),
           child: FutureBuilder<File?>(

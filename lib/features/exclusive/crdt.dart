@@ -1,20 +1,20 @@
 /// =====================================================================
-/// CRDT للورقة المشتركة (Conflict-free Replicated Data Type)
+/// CRDT for the shared note (Conflict-free Replicated Data Type)
 ///
-/// المشكلة: اتنين بيعدلوا نفس القايمة في نفس اللحظة من غير نت كويس.
-/// مين يكسب؟ وإزاي الاتنين يوصلوا لنفس النتيجة من غير سيرفر يحكم؟
+/// The problem: two people edit the same list at the same moment on a poor connection.
+/// Who wins? And how do both reach the same result without a server to judge?
 ///
-/// الحل: LWW-Map (Last-Writer-Wins) مع ساعة هجينة (Hybrid Logical Clock):
-///  - كل تعديل = عملية صغيرة: (البند، الخانة، القيمة، الختم الزمني)
-///  - لكل خانة في كل بند: العملية صاحبة أكبر ختم هي اللي بتكسب
-///  - النتيجة واحدة عند الكل مهما كان ترتيب وصول العمليات أو اتكررت كام مرة
-///    (تبادلية + تجميعية + متكررة بأمان) => ده تعريف الـ CRDT
+/// The solution: an LWW-Map (Last-Writer-Wins) with a Hybrid Logical Clock:
+///  - Every edit = a small operation: (item, field, value, timestamp)
+///  - For each field of each item: the operation with the largest timestamp wins
+///  - Everyone gets the same result whatever order the operations arrive in, or however often they repeat
+///    (commutative + associative + idempotent) => the definition of a CRDT
 /// =====================================================================
 library;
 
-/// ساعة هجينة: الوقت الفعلي + عداد + اسم الجهاز
-/// ليه مش الوقت بس؟ لأن ساعات الموبايلات مش متزامنة، والعداد بيضمن
-/// إن أي عملية بعد ما شفت عملية تانية ختمها أكبر منها (حتى لو ساعتي متأخرة).
+/// Hybrid clock: physical time + counter + device name
+/// Why not time alone? Because phone clocks are not in sync, and the counter guarantees
+/// that any operation made after I saw another one has a larger timestamp (even if my clock is behind).
 class HybridClock {
   HybridClock(this.actor, {int Function()? now}) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
@@ -23,20 +23,20 @@ class HybridClock {
   int _ms = 0;
   int _counter = 0;
 
-  /// ختم لعملية جديدة عندي
+  /// Timestamp for a new operation of mine
   String tick() {
     final wall = _now();
     if (wall > _ms) {
       _ms = wall;
       _counter = 0;
     } else {
-      // الساعة ماتحركتش (أو رجعت لورا) => نزود العداد
+      // The clock did not move (or went backwards) => increment the counter
       _counter++;
     }
     return encode(_ms, _counter, actor);
   }
 
-  /// لما توصلني عملية من حد تاني: ساعتي لازم تبقى بعدها
+  /// When an operation arrives from someone else: my clock must move past it
   void observe(String stamp) {
     final s = decode(stamp);
     if (s.ms > _ms) {
@@ -47,8 +47,8 @@ class HybridClock {
     }
   }
 
-  /// الشكل: 000001733478000000:00003:actor
-  /// الأصفار على الشمال علشان المقارنة كنص (compareTo) تطلع نفس مقارنة الأرقام
+  /// Format: 000001733478000000:00003:actor
+  /// The leading zeros make comparing as text (compareTo) match comparing as numbers
   static String encode(int ms, int counter, String actor) =>
       '${ms.toString().padLeft(15, '0')}:${counter.toString().padLeft(5, '0')}:$actor';
 
@@ -58,11 +58,11 @@ class HybridClock {
   }
 }
 
-/// عملية واحدة على الورقة
+/// One operation on the note
 class NoteOp {
   const NoteOp({required this.item, required this.field, required this.value, required this.stamp});
 
-  final String item; // id البند
+  final String item; // Item id
   final String field; // text | done | deleted | pos
   final Object? value;
   final String stamp;
@@ -73,7 +73,7 @@ class NoteOp {
       NoteOp(item: j['i'] as String, field: j['f'] as String, value: j['v'], stamp: j['s'] as String);
 }
 
-/// بند في القايمة بعد الدمج
+/// A list item after merging
 class NoteItem {
   NoteItem(this.id, this.text, this.done, this.pos);
   final String id;
@@ -82,16 +82,16 @@ class NoteItem {
   final double pos;
 }
 
-/// حالة الورقة كلها
+/// The state of the whole note
 class SharedNoteDoc {
-  // البند => الخانة => (القيمة، الختم)
+  // item => field => (value, timestamp)
   final Map<String, Map<String, ({Object? value, String stamp})>> _state = {};
 
-  /// تطبيق عملية — بترجع true لو غيّرت حاجة
+  /// Apply an operation — returns true if it changed anything
   bool apply(NoteOp op) {
     final fields = _state.putIfAbsent(op.item, () => {});
     final current = fields[op.field];
-    // القاعدة الوحيدة: الختم الأكبر يكسب. ولو نفس العملية وصلت تاني (نفس الختم) مفيش تغيير
+    // The only rule: the largest timestamp wins. If the same operation arrives again (same timestamp), nothing changes
     if (current != null && current.stamp.compareTo(op.stamp) >= 0) return false;
     fields[op.field] = (value: op.value, stamp: op.stamp);
     return true;
@@ -103,13 +103,13 @@ class SharedNoteDoc {
     }
   }
 
-  /// البنود الظاهرة مترتبة بالمكان (pos)، والمحذوفة مستخبية
+  /// Visible items sorted by position (pos), with deleted ones hidden
   List<NoteItem> get items {
     final out = <NoteItem>[];
     _state.forEach((id, f) {
       if (f['deleted']?.value == true) return;
       final text = f['text']?.value as String?;
-      if (text == null) return; // بند لسه ماوصلش نصه
+      if (text == null) return; // An item whose text has not arrived yet
       out.add(NoteItem(
         id,
         text,
@@ -117,7 +117,7 @@ class SharedNoteDoc {
         (f['pos']?.value as num?)?.toDouble() ?? 0,
       ));
     });
-    // لو مكانين متساويين (اتضافوا في نفس اللحظة) نرتب بالـ id علشان النتيجة تبقى واحدة عند الكل
+    // If two positions are equal (added at the same moment), sort by id so everyone gets the same result
     out.sort((a, b) {
       final c = a.pos.compareTo(b.pos);
       return c != 0 ? c : a.id.compareTo(b.id);
@@ -125,13 +125,13 @@ class SharedNoteDoc {
     return out;
   }
 
-  /// مكان بند جديد في الآخر: أكبر مكان + 1
+  /// Position of a new item at the end: the largest position + 1
   double nextPos() {
     final list = items;
     return list.isEmpty ? 1 : list.last.pos + 1;
   }
 
-  /// "لقطة" مختصرة: الحالة الحالية في شكل عمليات (بنحتاجها لو حبينا نضغط السجل)
+  /// Compact "snapshot": the current state as operations (needed if we want to compact the log)
   List<NoteOp> snapshot() => [
         for (final e in _state.entries)
           for (final f in e.value.entries)

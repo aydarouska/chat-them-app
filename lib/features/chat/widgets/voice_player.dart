@@ -8,7 +8,7 @@ import '../../../core/formatters.dart';
 import '../../../core/providers.dart';
 import '../../../data/models.dart';
 
-/// مشغل الفويس نوت: موجة صوت + تشغيل/إيقاف + سرعة 1x / 1.5x / 2x
+/// Voice note player: waveform + play/pause + speed 1x / 1.5x / 2x
 class VoicePlayer extends ConsumerStatefulWidget {
   const VoicePlayer({super.key, required this.message, required this.mine});
   final ChatMessage message;
@@ -50,7 +50,7 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer> {
     if (!_ready) {
       setState(() => _loading = true);
       try {
-        // بنحمل الملف المشفر ونفكه (أو ناخده من الكاش) قبل أول تشغيل
+        // Download and decrypt the file (or take it from the cache) before the first play
         final file = await ref.read(mediaServiceProvider).fileFor(widget.message);
         if (file == null) return;
         await _player.setFilePath(file.path);
@@ -80,7 +80,7 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // نسبة التشغيل من 0 لـ 1 علشان نلوّن الجزء اللي اتسمع من الموجة
+    // Playback progress from 0 to 1, used to color the part of the waveform already heard
     final progress =
         _total.inMilliseconds == 0 ? 0.0 : (_position.inMilliseconds / _total.inMilliseconds).clamp(0.0, 1.0);
 
@@ -122,7 +122,7 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer> {
   }
 }
 
-/// رسم الموجة: عمود لكل عينة، وطوله على حسب علو الصوت
+/// Draws the waveform: one bar per sample, as tall as the sound is loud
 class WaveformPainter extends CustomPainter {
   WaveformPainter({required this.samples, required this.progress, required this.played, required this.rest});
 
@@ -134,18 +134,18 @@ class WaveformPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final bars = samples.isEmpty ? List.filled(32, 0.3) : samples;
-    // عرض كل عمود = المساحة ÷ عدد الأعمدة، والعمود نفسه ناخد منه 60% والباقي فراغ
+    // Bar slot width = the space ÷ number of bars; the bar takes 60% of it and the rest is a gap
     final step = size.width / bars.length;
     final barWidth = step * 0.6;
     final paint = Paint()..strokeCap = StrokeCap.round;
     for (var i = 0; i < bars.length; i++) {
-      // أقل طول 15% علشان الصمت يبان نقطة مش مختفي
+      // Minimum height 15% so silence shows as a dot instead of disappearing
       final h = (bars[i].clamp(0.15, 1.0)) * size.height;
       final x = i * step + step / 2;
       paint
         ..color = (i / bars.length) <= progress ? played : rest
         ..strokeWidth = barWidth;
-      // الخط بيترسم من نص الارتفاع لفوق ولتحت بنفس المسافة
+      // The line is drawn from the vertical middle, the same distance up and down
       canvas.drawLine(Offset(x, (size.height - h) / 2), Offset(x, (size.height + h) / 2), paint);
     }
   }

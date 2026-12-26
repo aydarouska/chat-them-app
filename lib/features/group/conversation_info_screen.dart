@@ -8,7 +8,7 @@ import '../../crypto/e2ee.dart';
 import '../../data/models.dart';
 import '../chat/chat_controller.dart';
 
-/// معلومات المحادثة: الأعضاء والصلاحيات، الكتم، بصمة الأمان، الخروج
+/// Conversation info: members and roles, mute, safety number, leaving
 class ConversationInfoScreen extends ConsumerWidget {
   const ConversationInfoScreen({super.key, required this.conversationId});
   final String conversationId;
@@ -28,14 +28,14 @@ class ConversationInfoScreen extends ConsumerWidget {
     Future<void> rpc(String fn, Map<String, dynamic> params) async {
       try {
         await client.rpc(fn, params: params);
-        // نعيد تحميل الأعضاء علشان الشاشة تتحدث
+        // Reload the members so the screen updates
         ref.invalidate(chatControllerProvider(conversationId));
       } catch (e) {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
       }
     }
 
-    // ترتيب الأعضاء: المالك ثم الأدمنز ثم الباقي، وجوه كل مجموعة بالاسم
+    // Member order: the owner, then admins, then everyone else, each group sorted by name
     final members = ctrl.members.values.toList()
       ..sort((a, b) {
         int rank(Member m) => m.role == 'owner' ? 0 : (m.role == 'admin' ? 1 : 2);
@@ -61,7 +61,7 @@ class ConversationInfoScreen extends ConsumerWidget {
         const SizedBox(height: 12),
         const Divider(),
 
-        // ---------------- الكتم ----------------
+        // ---------------- Mute ----------------
         ListTile(
           leading: Icon(me?.isMuted ?? false ? Icons.volume_off_rounded : Icons.volume_up_rounded),
           title: Text(me?.isMuted ?? false ? 'الإشعارات مكتومة' : 'كتم الإشعارات'),
@@ -73,7 +73,7 @@ class ConversationInfoScreen extends ConsumerWidget {
                   for (final (label, d) in [
                     ('8 ساعات', const Duration(hours: 8)),
                     ('أسبوع', const Duration(days: 7)),
-                    ('على طول', const Duration(days: 36500)), // 100 سنة = عمليًا للأبد
+                    ('على طول', const Duration(days: 36500)), // 100 years = practically forever
                     ('إلغاء الكتم', Duration.zero),
                   ])
                     ListTile(title: Text(label), onTap: () => Navigator.pop(ctx, d)),
@@ -88,7 +88,7 @@ class ConversationInfoScreen extends ConsumerWidget {
           },
         ),
 
-        // ---------------- بصمة الأمان ----------------
+        // ---------------- Safety number ----------------
         if (!ctrl.isGroup && other?.publicKey != null)
           ListTile(
             leading: const Icon(Icons.verified_user_outlined),
@@ -112,7 +112,7 @@ class ConversationInfoScreen extends ConsumerWidget {
             },
           ),
 
-        // ---------------- الأعضاء ----------------
+        // ---------------- Members ----------------
         if (ctrl.isGroup) ...[
           const Divider(),
           Padding(
@@ -190,7 +190,7 @@ class ConversationInfoScreen extends ConsumerWidget {
   }
 }
 
-/// ديالوج صغير للبحث عن مستخدم واختياره
+/// Small dialog to search for a user and pick them
 class _PickUserDialog extends ConsumerStatefulWidget {
   const _PickUserDialog();
 

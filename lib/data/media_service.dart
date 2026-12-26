@@ -10,10 +10,10 @@ import '../crypto/e2ee.dart';
 import 'models.dart';
 
 /// =====================================================================
-/// الميديا (صور / فويس / ملفات)
-/// - قبل الرفع: الملف بيتشفر بمفتاح عشوائي خاص بيه (mk) — المفتاح ده
-///   بيتحط جوه محتوى الرسالة المشفر، يعني اللي يقدر يقرا الرسالة بس يقدر يفتح الملف.
-/// - بعد التحميل: بنفك الملف ونحفظه في كاش الموبايل علشان مايتحملش تاني.
+/// Media (images / voice / files)
+/// - Before upload: the file is encrypted with its own random key (mk) — that key
+///   goes inside the encrypted message content, so only someone who can read the message can open the file.
+/// - After download: the file is decrypted and kept in the phone's cache so it isn't downloaded again.
 /// =====================================================================
 class MediaService {
   MediaService(this._client);
@@ -36,14 +36,14 @@ class MediaService {
     return _outbox = await Directory(p.join(base.path, 'outbox_media')).create(recursive: true);
   }
 
-  /// مسار الملف المفكوك في الكاش (الامتداد مهم علشان الصوت والصور يشتغلوا)
+  /// Path of the decrypted file in the cache (the extension matters for audio and images to work)
   Future<File> _cachedFile(String messageId, String ext) async =>
       File(p.join((await _cacheDir()).path, '$messageId.$ext'));
 
-  /// تجهيز ملف للإرسال:
-  /// 1) نحفظ نسخة مفكوكة في الكاش (علشان المرسل يشوفها فورًا)
-  /// 2) نشفر ونحفظ النسخة المشفرة في فولدر الطابور لحد ما تترفع
-  /// بيرجع مفتاح الملف (Base64) ومسار النسخة المشفرة
+  /// Prepare a file for sending:
+  /// 1) Save a decrypted copy in the cache (so the sender sees it right away)
+  /// 2) Encrypt it and keep the encrypted copy in the outbox folder until it is uploaded
+  /// Returns the file key (Base64) and the path of the encrypted copy
   Future<({String mediaKey, String encryptedPath})> prepare({
     required String messageId,
     required Uint8List clearBytes,
@@ -59,10 +59,10 @@ class MediaService {
     return (mediaKey: base64Encode(mk), encryptedPath: encFile.path);
   }
 
-  /// رفع النسخة المشفرة (بيتنادى من الطابور) — upsert علشان لو اترفع نص مرة قبل كده
+  /// Upload the encrypted copy (called from the outbox) — upsert in case it was partly uploaded before
   Future<void> upload({required String encryptedPath, required String storagePath}) async {
     final file = File(encryptedPath);
-    if (!await file.exists()) return; // اترفع ومسحناه قبل كده
+    if (!await file.exists()) return; // Already uploaded and deleted
     await _client.storage.from(bucket).uploadBinary(
           storagePath,
           await file.readAsBytes(),
@@ -71,7 +71,7 @@ class MediaService {
     await file.delete();
   }
 
-  /// الملف المفكوك لرسالة — من الكاش أو تحميل + فك
+  /// The decrypted file of a message — from the cache, or download + decrypt
   Future<File?> fileFor(ChatMessage m) async {
     final ext = extensionFor(m);
     final cached = await _cachedFile(m.id, ext);

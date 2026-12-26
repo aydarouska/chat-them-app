@@ -19,7 +19,7 @@ import 'chat_controller.dart';
 import 'widgets/composer.dart';
 import 'widgets/message_bubble.dart';
 
-/// شاشة المحادثة
+/// Conversation screen
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.conversationId});
   final String conversationId;
@@ -38,8 +38,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(() {
-      // القايمة مقلوبة (الأحدث تحت)، فـ maxScrollExtent = أقدم رسايل فوق
-      // لما نقرب من فوق بـ 300 بكسل نحمّل الأقدم
+      // The list is reversed (newest at the bottom), so maxScrollExtent = the oldest messages at the top
+      // Load older messages when we get within 300 pixels of the top
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 300) c.loadOlder();
     });
   }
@@ -53,19 +53,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // التطبيق في الخلفية = الشات مش ظاهر => مانعلمش الرسايل "اتقرت"
+    // App in the background = the chat is not visible => don't mark messages as read
     c.setVisible(state == AppLifecycleState.resumed);
   }
 
   void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-  // ------------------------------- الإرسال -------------------------------
+  // ------------------------------- Sending -------------------------------
 
   Future<bool> _sendText(String text) async {
     var toSend = text;
     if (ref.read(settingsProvider).toneCheck) {
       final decided = await toneGate(context, ref.read(supabaseProvider), text);
-      if (decided == null) return false; // هيعدّلها بنفسه
+      if (decided == null) return false; // The user will edit it themselves
       toSend = decided;
     }
     await c.sendText(toSend);
@@ -84,7 +84,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       switch (a) {
         case AttachAction.image:
         case AttachAction.camera:
-          // الضغط بيحصل هنا: أقصى عرض 1600 بكسل وجودة 80% (الصورة بتنزل من 4MB لحوالي 250KB)
+          // Compression happens here: max width 1600 pixels at 80% quality (takes a photo from 4MB to about 250KB)
           final x = await ImagePicker().pickImage(
             source: a == AttachAction.camera ? ImageSource.camera : ImageSource.gallery,
             maxWidth: 1600,
@@ -93,7 +93,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           );
           if (x == null) return;
           final bytes = await x.readAsBytes();
-          // نعرف أبعاد الصورة علشان نحجز مكانها في الشات قبل ما تتحمل
+          // Get the image dimensions so its place in the chat is reserved before it loads
           final img = await ui.instantiateImageCodec(bytes).then((codec) => codec.getNextFrame());
           await c.sendImage(bytes, width: img.image.width, height: img.image.height);
         case AttachAction.file:
@@ -101,7 +101,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           if (files.isEmpty) return;
           final f = files.first;
           final bytes = await f.xFile.readAsBytes();
-          // 50 ميجا = نفس الحد اللي في الـ bucket على السيرفر
+          // 50 MB = the same limit as the bucket on the server
           if (bytes.length > 50 * 1024 * 1024) return _snack('الملف أكبر من 50 ميجا');
           await c.sendFile(bytes, name: f.name);
         case AttachAction.geo:
@@ -123,7 +123,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     }
   }
 
-  // ------------------------------- قايمة الرسالة -------------------------------
+  // ------------------------------- Message menu -------------------------------
 
   Future<void> _showActions(ChatMessage m) async {
     final mine = m.senderId == c.myId;
@@ -235,7 +235,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     );
   }
 
-  // ------------------------------- الواجهة -------------------------------
+  // ------------------------------- UI -------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -246,7 +246,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final other = ctrl.isGroup ? null : profiles[ctrl.members.keys.firstWhere((id) => id != myId, orElse: () => myId)];
     final title = ctrl.isGroup ? (ctrl.title ?? 'جروب') : (other?.name ?? '...');
 
-    // السطر اللي تحت الاسم: بيكتب / متصل / آخر ظهور / الأعضاء
+    // The line under the name: typing / online / last seen / members
     String subtitle;
     final typing = ctrl.typingNames;
     if (typing.isNotEmpty) {
@@ -329,10 +329,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                       itemCount: items.length,
                       itemBuilder: (_, i) {
                         final m = items[i];
-                        // فاصل اليوم: لو الرسالة اللي قبلها (اللي فوقها) في يوم تاني
+                        // Day separator: shown if the previous message (the one above) is from another day
                         final older = i + 1 < items.length ? items[i + 1] : null;
                         final newDay = older == null || !_sameDay(older.createdAt, m.createdAt);
-                        // اسم المرسل في الجروب بيظهر بس أول رسالة في سلسلة رسايل نفس الشخص
+                        // In groups, the sender's name only shows on the first of a run of messages from the same person
                         final showSender = ctrl.isGroup && (older == null || older.senderId != m.senderId || newDay);
                         return Column(children: [
                           if (newDay) _DayChip(m.createdAt),
@@ -391,7 +391,7 @@ class _DayChip extends StatelessWidget {
   }
 }
 
-/// 👀 المسودة اللايف للطرف التاني (لما الاتنين مشغلين الميزة)
+/// 👀 The other person's live draft (when both have the feature on)
 class _LiveDraftBanner extends StatelessWidget {
   const _LiveDraftBanner({required this.text, required this.name});
   final String text;

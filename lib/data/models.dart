@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 /// =====================================================================
-/// الموديلات — شكل البيانات جوه التطبيق
-/// كل موديل فيه fromJson بيقرا صف الداتابيز زي ما Supabase بيرجعه
+/// Models — the shape of the data inside the app
+/// Every model has a fromJson that reads the database row as Supabase returns it
 /// =====================================================================
 
 DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String).toUtc();
@@ -28,10 +28,10 @@ class Profile {
   final DateTime? lastSeenAt;
   final bool showLastSeen;
 
-  /// الاسم اللي بيظهر: الاسم المعروض، ولو فاضي اسم المستخدم
+  /// The name shown: the display name, or the username if it is empty
   String get name => displayName.trim().isEmpty ? username : displayName;
 
-  /// أول حرف للأفاتار لو مفيش صورة
+  /// First letter for the avatar when there is no picture
   String get initial => name.isEmpty ? '?' : name.characters.first.toUpperCase();
 
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
@@ -46,7 +46,7 @@ class Profile {
       );
 }
 
-/// امتداد صغير علشان نجيب أول "حرف" صح حتى مع الإيموجي والعربي
+/// Small extension that gets the first "character" correctly even with emoji and Arabic
 extension on String {
   Iterable<String> get characters => runes.map(String.fromCharCode);
 }
@@ -80,7 +80,7 @@ class Member {
         liveTypingOptIn: j['live_typing_opt_in'] as bool? ?? false,
       );
 
-  /// نسخة معدلة (بنستخدمها لما توصل علامة قراءة لايف)
+  /// A modified copy (used when a live read mark arrives)
   Member copyWith({DateTime? lastDeliveredAt, DateTime? lastReadAt, bool? liveTypingOptIn}) => Member(
         userId: userId,
         role: role,
@@ -91,7 +91,7 @@ class Member {
       );
 }
 
-/// أنواع الرسايل — نفس القيم اللي في الداتابيز
+/// Message kinds — the same values as in the database
 enum MessageKind {
   text,
   image,
@@ -112,7 +112,7 @@ enum MessageKind {
   bool get isLocked => this == geoLocked || this == timeCapsule;
 }
 
-/// حالة الرسالة من ناحية المرسل
+/// Message status from the sender's side
 enum DeliveryStatus { pending, failed, sent, delivered, read }
 
 class ChatMessage {
@@ -143,10 +143,10 @@ class ChatMessage {
   final String? ciphertext;
   final Map<String, dynamic> keys;
 
-  /// المحتوى بعد فك التشفير (null = لسه مقفول أو مش متشفر ليا)
+  /// The decrypted content (null = still locked or not encrypted for me)
   Map<String, dynamic>? payload;
 
-  /// مفتاح المحتوى بعد فكه — محتاجينه لفك الميديا وعمليات الورقة المشتركة
+  /// The unwrapped content key — needed to decrypt media and shared note operations
   Uint8List? contentKey;
 
   final String? mediaPath;
@@ -155,14 +155,14 @@ class ChatMessage {
   final String? replyTo;
   final DateTime? deletedAt;
 
-  /// true = لسه في الطابور ماوصلتش السيرفر
+  /// true = still in the outbox, has not reached the server
   bool isLocal;
   bool failed;
 
   bool get isDeleted => deletedAt != null;
   String? get text => payload?['t'] as String?;
 
-  /// صف الداتابيز (علشان نخزنه في الكاش أو نبعته)
+  /// The database row (to store in the cache or send)
   Map<String, dynamic> toRow() => {
         'id': id,
         'conversation_id': conversationId,
@@ -193,7 +193,7 @@ class ChatMessage {
         deletedAt: _date(j['deleted_at']),
       );
 
-  /// معاينة قصيرة للرسالة (لقايمة الشاتات والرد)
+  /// Short message preview (for the chat list and replies)
   String preview() {
     if (isDeleted) return '🚫 الرسالة دي اتحذفت';
     switch (kind) {
@@ -243,7 +243,7 @@ class ConversationSummary {
 
   bool get isGroup => kind == 'group';
 
-  /// الطرف التاني في الشات الفردي
+  /// The other person in a direct chat
   Profile? other(String myId) {
     for (final m in members) {
       if (m.userId != myId) return profiles[m.userId];

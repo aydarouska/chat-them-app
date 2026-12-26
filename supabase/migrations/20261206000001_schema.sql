@@ -1,57 +1,57 @@
 -- =====================================================================
--- Chat Them — المرحلة 1: الجداول الأساسية
--- الفكرة العامة: كل محتوى الرسايل بيتخزن "مشفّر" (ciphertext)،
--- والسيرفر مايعرفش يقرا أي رسالة. السيرفر بيخزن بس المعلومات اللازمة
--- للتوصيل والترتيب (مين بعت لمين وإمتى).
+-- Chat Them — phase 1: the core tables
+-- The general idea: all message content is stored encrypted (ciphertext),
+-- and the server cannot read any message. It only stores what it needs
+-- for delivery and ordering (who sent to whom, and when).
 -- =====================================================================
 
--- إضافة uuid و التشفير (موجودة في Supabase افتراضيًا بس بنتأكد)
+-- uuid and encryption extension (present in Supabase by default, this just makes sure)
 create extension if not exists pgcrypto;
 
 -- ---------------------------------------------------------------------
--- البروفايلات: صف لكل مستخدم مربوط بجدول auth.users
+-- Profiles: one row per user, linked to auth.users
 -- ---------------------------------------------------------------------
 create table if not exists public.chat_profiles (
   id                  uuid primary key references auth.users(id) on delete cascade,
   username            text unique not null
-                      -- اسم المستخدم: حروف إنجليزي صغيرة وأرقام و _ من 3 لـ 24 حرف
+                      -- Username: lowercase English letters, digits and _, 3 to 24 characters
                       check (username ~ '^[a-z0-9_]{3,24}$'),
   display_name        text not null default '',
   about               text not null default 'متاح على Chat Them',
   avatar_url          text,
-  -- المفتاح العام X25519 (Base64) — بيستخدمه الآخرين علشان يشفروا مفتاح الرسالة ليك
+  -- X25519 public key (Base64) — others use it to encrypt the message key for you
   public_key          text,
-  -- توكن Firebase للإشعارات
+  -- Firebase token for notifications
   fcm_token           text,
-  -- هل المستخدم بيسمح بإظهار "آخر ظهور"
+  -- Does the user allow their "last seen" to be shown
   show_last_seen      boolean not null default true,
   last_seen_at        timestamptz,
   created_at          timestamptz not null default now()
 );
 
 -- ---------------------------------------------------------------------
--- المحادثات: فردية (direct) أو جروب (group)
+-- Conversations: direct or group
 -- ---------------------------------------------------------------------
 create table if not exists public.chat_conversations (
   id               uuid primary key default gen_random_uuid(),
   kind             text not null check (kind in ('direct', 'group')),
-  title            text,                       -- اسم الجروب (null في الفردي)
+  title            text,                       -- Group name (null for direct chats)
   avatar_url       text,
-  -- مفتاح فريد للمحادثة الفردية = الـ id الأصغر + الـ id الأكبر
-  -- علشان مايتعملش أكتر من شات فردي بين نفس الاتنين
+  -- Unique key of a direct conversation = the smaller id + the larger id,
+  -- so the same two people can never have more than one direct chat
   direct_key       text unique,
   created_by       uuid references public.chat_profiles(id) on delete set null,
   created_at       timestamptz not null default now(),
-  last_message_at  timestamptz,                -- بنرتب بيه قايمة الشاتات
+  last_message_at  timestamptz,                -- Used to sort the chat list
   last_message_id  uuid
 );
 
 -- ---------------------------------------------------------------------
--- أعضاء المحادثة
--- فكرة "العلامة المائية" (watermark): بدل ما نخزن صف لكل رسالة لكل عضو
--- (ملايين الصفوف)، بنخزن لكل عضو "آخر وقت وصله" و"آخر وقت قراه".
--- أي رسالة وقتها أقل من أو يساوي last_read_at يبقى اتقرت.
--- ده نفس الأسلوب اللي بتستخدمه التطبيقات الكبيرة علشان يستحمل الضغط.
+-- Conversation members
+-- The "watermark" idea: instead of storing a row per message per member
+-- (millions of rows), we store each member's "last delivered" and "last read" times.
+-- Any message with a time less than or equal to last_read_at has been read.
+-- This is the approach large apps use to handle the load.
 -- ---------------------------------------------------------------------
 create table if not exists public.chat_conversation_members (
   conversation_id     uuid not null references public.chat_conversations(id) on delete cascade,
@@ -61,17 +61,17 @@ create table if not exists public.chat_conversation_members (
   last_delivered_at   timestamptz not null default 'epoch',
   last_read_at        timestamptz not null default 'epoch',
   muted_until         timestamptz,
-  -- ميزة "شوف وهو بيكتب": لازم الطرفين يوافقوا
+  -- "Watch them type" feature: both sides must agree
   live_typing_opt_in  boolean not null default false,
   primary key (conversation_id, user_id)
 );
 create index if not exists chat_conversation_members_user_idx on public.chat_conversation_members(user_id);
 
 -- ---------------------------------------------------------------------
--- الرسايل
--- id بيتولد على الموبايل (UUIDv7) علشان:
---   1) الرسالة تظهر فورًا قبل ما السيرفر يرد (Optimistic UI)
---   2) لو اتبعتت مرتين بسبب النت، الـ primary key يمنع التكرار
+-- Messages
+-- id is generated on the phone (UUIDv7) so that:
+--   1) The message shows right away, before the server replies (optimistic UI)
+--   2) If it is sent twice because of the network, the primary key prevents a duplicate
 -- ---------------------------------------------------------------------
 create table if not exists public.chat_messages (
   id               uuid primary key,
@@ -79,15 +79,15 @@ create table if not exists public.chat_messages (
   sender_id        uuid not null references public.chat_profiles(id) on delete cascade,
   kind             text not null check (kind in
                    ('text', 'image', 'voice', 'file', 'geo_locked', 'time_capsule', 'shared_note', 'system')),
-  -- المحتوى المشفّر (Base64 من nonce + cipher + mac)
+  -- The encrypted content (Base64 of nonce + cipher + mac)
   ciphertext       text,
-  -- مفتاح الرسالة متشفر لكل عضو: { "user_id": "wrapped_key_base64" }
+  -- The message key encrypted for each member: { "user_id": "wrapped_key_base64" }
   keys             jsonb not null default '{}'::jsonb,
-  -- مسار الملف في Storage (الملف نفسه متشفر برضه)
+  -- File path in Storage (the file itself is encrypted too)
   media_path       text,
-  -- معلومات غير حساسة: مدة الفويس، شكل الموجة، أبعاد الصورة...
+  -- Non-sensitive details: voice note duration, waveform, image dimensions...
   media_meta       jsonb not null default '{}'::jsonb,
-  -- معلومات القفل المعلنة (المكان ونصف القطر / ميعاد الفتح) — المفتاح نفسه في message_locks
+  -- Public lock details (place and radius / opening time) — the key itself is in chat_message_locks
   lock_info        jsonb,
   reply_to         uuid references public.chat_messages(id) on delete set null,
   created_at       timestamptz not null default now(),
@@ -96,10 +96,10 @@ create table if not exists public.chat_messages (
 create index if not exists chat_messages_conv_created_idx on public.chat_messages(conversation_id, created_at desc);
 
 -- ---------------------------------------------------------------------
--- مفاتيح الرسايل المقفولة (مكان / كبسولة زمنية)
--- مفيش أي policy للقراءة => محدش يقدر يقراها مباشرة.
--- الطريقة الوحيدة: دالة unlock_message اللي بتتأكد من الشرط على السيرفر
--- (يعني مينفعش حد يغير ساعة موبايله ويفتح الكبسولة بدري).
+-- Keys of the locked messages (place / time capsule)
+-- There is no read policy => nobody can read it directly.
+-- The only way: the chat_unlock_message function, which checks the condition on the server
+-- (so nobody can change their phone's clock and open the capsule early).
 -- ---------------------------------------------------------------------
 create table if not exists public.chat_message_locks (
   message_id   uuid primary key references public.chat_messages(id) on delete cascade,
@@ -107,7 +107,7 @@ create table if not exists public.chat_message_locks (
 );
 
 -- ---------------------------------------------------------------------
--- الرياكشنز: رياكشن واحد لكل شخص على كل رسالة
+-- Reactions: one reaction per person per message
 -- ---------------------------------------------------------------------
 create table if not exists public.chat_reactions (
   message_id  uuid not null references public.chat_messages(id) on delete cascade,
@@ -118,9 +118,9 @@ create table if not exists public.chat_reactions (
 );
 
 -- ---------------------------------------------------------------------
--- عمليات الورقة المشتركة (CRDT)
--- كل تعديل بيتخزن كـ "عملية" مشفرة، وكل موبايل بيدمج العمليات بنفسه.
--- الترتيب بالـ id (bigserial) مش مهم للدمج — الـ CRDT بيدي نفس النتيجة بأي ترتيب.
+-- Shared note operations (CRDT)
+-- Every edit is stored as an encrypted "operation", and every phone merges the operations itself.
+-- The id order (bigserial) doesn't matter for merging — the CRDT gives the same result in any order.
 -- ---------------------------------------------------------------------
 create table if not exists public.chat_note_ops (
   id               bigserial primary key,
@@ -133,7 +133,7 @@ create table if not exists public.chat_note_ops (
 create index if not exists chat_note_ops_note_idx on public.chat_note_ops(note_id, id);
 
 -- ---------------------------------------------------------------------
--- "ارد بعدين": تذكيرات المستخدم برسايل عايز يرد عليها
+-- "Reply later": the user's reminders about messages they want to answer
 -- ---------------------------------------------------------------------
 create table if not exists public.chat_reminders (
   id               uuid primary key default gen_random_uuid(),
@@ -149,8 +149,8 @@ create table if not exists public.chat_reminders (
 create index if not exists chat_reminders_due_idx on public.chat_reminders(remind_at) where not notified and not done;
 
 -- ---------------------------------------------------------------------
--- إعدادات سرية للسيرفر (رابط دالة الإشعارات + السر المشترك)
--- في schema منفصلة مش ظاهرة في الـ API
+-- Private server settings (push function URL + shared secret)
+-- In a separate schema that is not exposed through the API
 -- ---------------------------------------------------------------------
 create schema if not exists chat_private;
 create table if not exists chat_private.settings (
@@ -159,7 +159,7 @@ create table if not exists chat_private.settings (
 );
 
 -- ---------------------------------------------------------------------
--- إنشاء بروفايل تلقائي أول ما حد يسجل
+-- Automatically create a profile when someone signs up
 -- ---------------------------------------------------------------------
 create or replace function public.chat_handle_new_user()
 returns trigger
@@ -168,18 +168,18 @@ security definer
 set search_path = public
 as $$
 declare
-  -- بناخد اسم المستخدم من بيانات التسجيل، ولو مش موجود بنعمل واحد من أول 8 حروف من الـ id
+  -- Take the username from the sign-up data, or build one from the first 8 characters of the id if it is missing
   v_username text := coalesce(
     nullif(lower(new.raw_user_meta_data ->> 'username'), ''),
     'user_' || substr(replace(new.id::text, '-', ''), 1, 8)
   );
 begin
-  -- الشات عايش جوه نفس مشروع Supabase مع تطبيق الحجز، فجدول auth.users مشترك بين الاتنين.
-  -- شاشة تسجيل الشات بس هي اللي بتبعت username، فلو مش موجود يبقى التسجيل من تطبيق الحجز ومالناش دعوة بيه.
+  -- The chat shares one Supabase project with the booking app, so both use the same auth.users table.
+  -- Only the chat sign-up screen sends a username, so if it is missing the sign-up came from the booking app and we leave it alone.
   if nullif(new.raw_user_meta_data ->> 'username', '') is null then
     return new;
   end if;
-  -- ولازم التريجر ده مايوقعش التسجيل أبدًا بسبب اسم محجوز أو مش مطابق: بنجرب اسم احتياطي
+  -- This trigger must never break a sign-up because of a taken or invalid name: we try a fallback name
   begin
     insert into public.chat_profiles (id, username, display_name)
     values (new.id, v_username, coalesce(new.raw_user_meta_data ->> 'display_name', v_username));

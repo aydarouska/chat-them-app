@@ -12,10 +12,10 @@ import '../../data/chat_service.dart';
 import '../../data/models.dart';
 
 /// =====================================================================
-/// ChatController — حالة شاشة محادثة واحدة
-/// - الرسايل (من الكاش فورًا، وبعدين الجديد من السيرفر، وبعدين لايف)
-/// - مين بيكتب، والمسودة اللايف، وعلامات القراءة، والرياكشنز
-/// كل ده على قناة واحدة `conv:<id>` (Broadcast + private)
+/// ChatController — the state of one conversation screen
+/// - Messages (from the cache first, then new ones from the server, then live)
+/// - Who is typing, the live draft, read marks and reactions
+/// All on a single `conv:<id>` channel (broadcast + private)
 /// =====================================================================
 class ChatController extends ChangeNotifier {
   ChatController(this.chat, this.conversationId);
@@ -34,13 +34,13 @@ class ChatController extends ChangeNotifier {
   final List<ChatMessage> messages = [];
   final Map<String, ChatMessage> _byId = {};
 
-  /// رسالة => (مستخدم => إيموجي)
+  /// message => (user => emoji)
   final Map<String, Map<String, String>> reactions = {};
 
-  /// مين بيكتب دلوقتي => إمتى نشيل المؤشر لو مفيش تحديث
+  /// Who is typing now => when to remove the indicator if there is no update
   final Map<String, DateTime> _typing = {};
 
-  /// "شوف وهو بيكتب": آخر مسودة وصلت من الطرف التاني
+  /// "Watch them type": the latest draft received from the other person
   String? liveDraft;
 
   ChatMessage? replyTo;
@@ -55,7 +55,7 @@ class ChatController extends ChangeNotifier {
   Timer? _draftDebounce;
   Uint8List? _draftKey;
 
-  /// عمليات الورقة المشتركة اللي بتوصل لايف (شاشة الورقة بتسمع عليها)
+  /// Shared note operations arriving live (the note screen listens to them)
   final _noteOps = StreamController<Map<String, dynamic>>.broadcast();
   Stream<Map<String, dynamic>> get noteOps => _noteOps.stream;
 
@@ -63,16 +63,16 @@ class ChatController extends ChangeNotifier {
   bool _disposed = false;
 
   // ===================================================================
-  // التحميل
+  // Loading
   // ===================================================================
 
   Future<void> init() async {
     try {
-      // 1) الكاش => الشات بيظهر في أقل من ثانية حتى من غير نت
+      // 1) Cache => the chat shows in under a second, even offline
       _merge(await chat.local.messages(myId, conversationId));
       _notify();
 
-      // 2) بيانات المحادثة والأعضاء
+      // 2) Conversation and member details
       final row = await chat.conversationRow(conversationId);
       kind = row['kind'] as String;
       title = row['title'] as String?;
@@ -80,7 +80,7 @@ class ChatController extends ChangeNotifier {
         members[m.userId] = m;
       }
 
-      // 3) الجديد بس من السيرفر (بعد آخر رسالة في الكاش)
+      // 3) Only what is new from the server (after the last cached message)
       final newest = await chat.local.newestTimestamp(myId, conversationId);
       final fresh = await chat.fetchMessages(conversationId, after: newest);
       _merge(fresh);
@@ -105,7 +105,7 @@ class ChatController extends ChangeNotifier {
     _loadingOlder = true;
     try {
       final before = messages.first.createdAt;
-      // الأول من الكاش، ولو مش كفاية من السيرفر
+      // From the cache first, then from the server if that isn't enough
       var older = await chat.local.messages(myId, conversationId, before: before, limit: 40);
       if (older.length < 40) {
         older = await chat.fetchMessages(conversationId, before: before, limit: 40);
@@ -119,12 +119,12 @@ class ChatController extends ChangeNotifier {
     }
   }
 
-  /// دمج رسايل في القايمة: لو موجودة نحدثها، ولو جديدة نضيفها، وبعدين نرتب
+  /// Merge messages into the list: update existing ones, add new ones, then sort
   void _merge(Iterable<ChatMessage> incoming) {
     for (final m in incoming) {
       final existing = _byId[m.id];
       if (existing != null) {
-        // نحافظ على المحتوى المفكوك لو النسخة الجديدة لسه مافكتش
+        // Keep the decrypted content if the new copy hasn't been decrypted yet
         m.payload ??= existing.payload;
         m.contentKey ??= existing.contentKey;
         messages[messages.indexOf(existing)] = m;
@@ -133,7 +133,7 @@ class ChatController extends ChangeNotifier {
       }
       _byId[m.id] = m;
     }
-    // الترتيب بالوقت، ولو الوقت متساوي بالـ id (UUIDv7 مترتب أصلًا)
+    // Sort by time, then by id if the times are equal (UUIDv7 is already ordered)
     messages.sort((a, b) {
       final c = a.createdAt.compareTo(b.createdAt);
       return c != 0 ? c : a.id.compareTo(b.id);
@@ -143,7 +143,7 @@ class ChatController extends ChangeNotifier {
   ChatMessage? byId(String? id) => id == null ? null : _byId[id];
 
   // ===================================================================
-  // الـ Realtime
+  // Realtime
   // ===================================================================
 
   void _subscribe() {
@@ -157,7 +157,7 @@ class ChatController extends ChangeNotifier {
         .onBroadcast(event: 'draft', callback: (raw) => _onDraft(ChatService.unwrapBroadcast(raw)))
         .onBroadcast(event: 'note_op', callback: (raw) => _noteOps.add(ChatService.unwrapBroadcast(raw)))
         .subscribe((status, [err]) {
-      // لو الاتصال رجع بعد انقطاع => نجيب اللي فاتنا
+      // If the connection came back after a drop => fetch what we missed
       if (status == RealtimeSubscribeStatus.subscribed && !loading) unawaited(_catchUp());
     });
   }
@@ -180,7 +180,7 @@ class ChatController extends ChangeNotifier {
     }
     await chat.local.upsertMessage(myId, m);
     _merge([m]);
-    // الرسالة وصلت للطرف التاني => شيل مؤشر "بيكتب" بتاعه
+    // The other person's message has arrived => remove their "typing" indicator
     _typing.remove(m.senderId);
     if (m.senderId != myId) liveDraft = null;
     _notify();
@@ -207,7 +207,7 @@ class ChatController extends ChangeNotifier {
       lastReadAt: DateTime.tryParse(d['last_read_at'] as String? ?? '')?.toUtc(),
       liveTypingOptIn: d['live_typing_opt_in'] as bool?,
     );
-    _draftKey = null; // لو حد غيّر الإعداد نحسب المفتاح من جديد
+    _draftKey = null; // If someone changed the setting, recompute the key
     _notify();
   }
 
@@ -226,7 +226,7 @@ class ChatController extends ChangeNotifier {
   void _onTyping(Map<String, dynamic> d) {
     final uid = d['user_id'] as String?;
     if (uid == null || uid == myId) return;
-    // المؤشر بيفضل 4 ثواني من آخر إشارة (اللي بيكتب بيبعت كل 2.5 ثانية)
+    // The indicator stays for 4 seconds after the last signal (the typing side sends one every 2.5 seconds)
     _typing[uid] = DateTime.now().add(const Duration(seconds: 4));
     _notify();
   }
@@ -239,24 +239,24 @@ class ChatController extends ChangeNotifier {
     if (before != _typing.length) _notify();
   }
 
-  /// أسماء اللي بيكتبوا دلوقتي
+  /// Names of the people typing now
   List<String> get typingNames =>
       _typing.keys.map((id) => chat.profiles[id]?.name ?? '').where((n) => n.isNotEmpty).toList();
 
   // ===================================================================
-  // "بيكتب..." و "شوف وهو بيكتب"
+  // "Typing..." and "Watch them type"
   // ===================================================================
 
-  /// بتتنادى مع كل تغيير في خانة الكتابة
+  /// Called on every change in the text field
   void onComposerChanged(String text) {
     final now = DateTime.now();
-    // Throttle: إشارة واحدة كل 2.5 ثانية بالكتير — مش مع كل حرف (توفير للنت والسيرفر)
+    // Throttle: at most one signal every 2.5 seconds — not one per character (saves network and server load)
     if (text.isNotEmpty && now.difference(_lastTypingSent) > const Duration(milliseconds: 2500)) {
       _lastTypingSent = now;
       unawaited(_channel?.sendBroadcastMessage(event: 'typing', payload: {'user_id': myId}));
     }
     if (liveTypingActive) {
-      // Debounce: نستنى 150 ملي ثانية من آخر حرف قبل ما نبعت المسودة
+      // Debounce: wait 150 ms after the last character before sending the draft
       _draftDebounce?.cancel();
       _draftDebounce = Timer(const Duration(milliseconds: 150), () => _sendDraft(text));
     }
@@ -265,7 +265,7 @@ class ChatController extends ChangeNotifier {
   Member? get _other => members.values.where((m) => m.userId != myId).firstOrNull;
   Member? get _me => members[myId];
 
-  /// الميزة شغالة بس في الشات الفردي ولما الطرفين موافقين
+  /// The feature only works in direct chats and when both sides have agreed
   bool get liveTypingActive => !isGroup && (_me?.liveTypingOptIn ?? false) && (_other?.liveTypingOptIn ?? false);
 
   bool get myLiveTypingOptIn => _me?.liveTypingOptIn ?? false;
@@ -277,7 +277,7 @@ class ChatController extends ChangeNotifier {
     _notify();
   }
 
-  /// المسودة بتتشفر بمفتاح مشترك بيني وبين الطرف التاني (السيرفر مايشوفهاش)
+  /// The draft is encrypted with a key shared between me and the other person (the server cannot see it)
   Future<Uint8List?> _liveKey() async {
     if (_draftKey != null) return _draftKey;
     final other = _other;
@@ -293,7 +293,7 @@ class ChatController extends ChangeNotifier {
   Future<void> _sendDraft(String text) async {
     final key = await _liveKey();
     if (key == null) return;
-    // نقص المسودة لأول 500 حرف — ده معاينة مش رسالة
+    // Trim the draft to the first 500 characters — it is a preview, not a message
     final c =
         base64Encode(await E2ee.encryptBytes(utf8.encode(text.length > 500 ? text.substring(0, 500) : text), key));
     await _channel?.sendBroadcastMessage(event: 'draft', payload: {'user_id': myId, 'c': c});
@@ -311,7 +311,7 @@ class ChatController extends ChangeNotifier {
   }
 
   // ===================================================================
-  // علامات القراءة
+  // Read marks
   // ===================================================================
 
   void setVisible(bool v) {
@@ -330,19 +330,19 @@ class ChatController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// حالة رسالتي: ✓ اتبعتت / ✓✓ وصلت للكل / ✓✓ زرقا اتقرت من الكل
+  /// My message's status: ✓ sent / ✓✓ delivered to everyone / blue ✓✓ read by everyone
   DeliveryStatus statusOf(ChatMessage m) {
     if (m.failed) return DeliveryStatus.failed;
     if (m.isLocal) return DeliveryStatus.pending;
     final others = members.values.where((x) => x.userId != m.senderId).toList();
     if (others.isEmpty) return DeliveryStatus.sent;
-    // !isBefore = الوقت أكبر من أو يساوي وقت الرسالة
+    // !isBefore = the time is greater than or equal to the message time
     if (others.every((x) => !x.lastReadAt.isBefore(m.createdAt))) return DeliveryStatus.read;
     if (others.every((x) => !x.lastDeliveredAt.isBefore(m.createdAt))) return DeliveryStatus.delivered;
     return DeliveryStatus.sent;
   }
 
-  /// للجروب: مين قرا ومين وصلته بس
+  /// For groups: who has read it and who has only received it
   ({List<Profile> read, List<Profile> delivered}) receiptsOf(ChatMessage m) {
     final read = <Profile>[];
     final delivered = <Profile>[];
@@ -360,7 +360,7 @@ class ChatController extends ChangeNotifier {
   }
 
   // ===================================================================
-  // الإرسال
+  // Sending
   // ===================================================================
 
   List<Member> get _memberList => members.values.toList();
@@ -390,7 +390,7 @@ class ChatController extends ChangeNotifier {
     await _push(m);
   }
 
-  /// صورة: بتتضغط في الشاشة قبل ما توصل هنا
+  /// Image: compressed in the screen before it gets here
   Future<void> sendImage(Uint8List bytes, {required int width, required int height, String caption = ''}) async {
     final id = UuidV7.generate();
     final prepared = await chat.media.prepare(messageId: id, clearBytes: bytes, ext: 'jpg');
@@ -407,7 +407,7 @@ class ChatController extends ChangeNotifier {
     await _push(m, upload: prepared.encryptedPath);
   }
 
-  /// فويس نوت: الموجة (waveform) بتتبعت كأرقام صغيرة علشان تترسم من غير تحميل الصوت
+  /// Voice note: the waveform is sent as small numbers so it can be drawn without downloading the audio
   Future<void> sendVoice(Uint8List bytes, {required int durationMs, required List<double> waveform}) async {
     final id = UuidV7.generate();
     final prepared = await chat.media.prepare(messageId: id, clearBytes: bytes, ext: 'm4a');
@@ -418,7 +418,7 @@ class ChatController extends ChangeNotifier {
       payload: {'mk': prepared.mediaKey},
       members: _memberList,
       mediaPath: '$conversationId/$id',
-      // بنقرب كل قيمة لرقمين عشريين علشان الحجم يبقى صغير
+      // Round each value to two decimals to keep the size small
       mediaMeta: {
         'duration_ms': durationMs,
         'waveform': waveform.map((v) => double.parse(v.toStringAsFixed(2))).toList(),
@@ -487,7 +487,7 @@ class ChatController extends ChangeNotifier {
 
   Future<void> react(ChatMessage m, String emoji) async {
     final mine = reactions[m.id]?[myId];
-    // نفس الإيموجي تاني = شيله
+    // Same emoji again = remove it
     final next = mine == emoji ? null : emoji;
     final map = reactions.putIfAbsent(m.id, () => {});
     next == null ? map.remove(myId) : map[myId] = next;

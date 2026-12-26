@@ -1,19 +1,19 @@
 import 'dart:math';
 
-/// مولّد UUIDv7 — معرّف فريد أوله الوقت بالملي ثانية.
+/// UUIDv7 generator — a unique id that starts with the time in milliseconds.
 ///
-/// ليه v7 مش v4 العشوائي؟
-///  - لأن الـ id نفسه بيترتب حسب الوقت، فالرسايل بتترتب صح حتى قبل ما السيرفر يرد.
-///  - والفهارس في الداتابيز بتبقى أسرع لأن الـ ids الجديدة بتتحط في الآخر.
+/// Why v7 rather than the random v4?
+///  - Because the id itself sorts by time, so messages are ordered correctly even before the server replies.
+///  - Database indexes are also faster because new ids are always appended at the end.
 ///
-/// الشكل (128 بت):
-///   48 بت وقت | 4 بت نسخة (7) | 12 بت عشوائي | 2 بت variant | 62 بت عشوائي
+/// Layout (128 bits):
+///   48 bits time | 4 bits version (7) | 12 bits random | 2 bits variant | 62 bits random
 class UuidV7 {
   UuidV7._();
 
   static final Random _random = Random.secure();
 
-  // علشان لو اتعمل أكتر من id في نفس الملي ثانية يفضلوا مترتبين
+  // Keeps ids ordered when more than one is created in the same millisecond
   static int _lastMs = 0;
   static int _counter = 0;
 
@@ -21,46 +21,46 @@ class UuidV7 {
     var ms = (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
 
     if (ms <= _lastMs) {
-      // نفس الملي ثانية (أو الساعة رجعت لورا): نزود عداد 12 بت بدل العشوائي
+      // Same millisecond (or the clock went backwards): increment a 12-bit counter instead of using random bits
       ms = _lastMs;
       _counter++;
-      // 0xFFF = 4095 = أكبر رقم في 12 بت. لو عدّاه نعدي للملي ثانية اللي بعدها
+      // 0xFFF = 4095 = the largest 12-bit number. Past it, we move on to the next millisecond
       if (_counter > 0xFFF) {
         ms = ++_lastMs;
         _counter = 0;
       }
     } else {
       _lastMs = ms;
-      // نبدأ العداد من رقم عشوائي صغير (أقل من 2048) علشان يفضل فيه مساحة يزيد
+      // Start the counter from a small random number (below 2048) to leave room to increment
       _counter = _random.nextInt(0x800);
     }
 
     final bytes = List<int>.filled(16, 0);
 
-    // أول 6 بايت = الوقت (48 بت). بنزحزح الرقم ونقطع كل 8 بت
+    // First 6 bytes = the time (48 bits). Shift the number and take 8 bits at a time
     for (var i = 0; i < 6; i++) {
       bytes[i] = (ms >> (8 * (5 - i))) & 0xFF;
     }
 
-    // البايت 6: أول 4 بت = النسخة 7 (0x70)، والـ 4 بت التانيين = أعلى جزء من العداد
+    // Byte 6: first 4 bits = version 7 (0x70), other 4 bits = the high part of the counter
     bytes[6] = 0x70 | ((_counter >> 8) & 0x0F);
-    // البايت 7: باقي العداد (أقل 8 بت)
+    // Byte 7: the rest of the counter (low 8 bits)
     bytes[7] = _counter & 0xFF;
 
-    // البايت 8: أول بتين = variant (10)، والباقي عشوائي
-    // & 0x3F بيمسح أول بتين، و | 0x80 بيحط 10
+    // Byte 8: first two bits = variant (10), the rest is random
+    // & 0x3F clears the first two bits, and | 0x80 sets them to 10
     bytes[8] = (_random.nextInt(256) & 0x3F) | 0x80;
     for (var i = 9; i < 16; i++) {
       bytes[i] = _random.nextInt(256);
     }
 
     final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    // الشكل المعروف: 8-4-4-4-12
+    // The familiar format: 8-4-4-4-12
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-'
         '${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  /// استخراج الوقت من UUIDv7 (أول 12 حرف hex = 48 بت)
+  /// Extract the time from a UUIDv7 (first 12 hex characters = 48 bits)
   static DateTime timestampOf(String uuid) {
     final hex = uuid.replaceAll('-', '').substring(0, 12);
     return DateTime.fromMillisecondsSinceEpoch(int.parse(hex, radix: 16), isUtc: true);

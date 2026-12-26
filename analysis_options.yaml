@@ -1,4 +1,4 @@
-# قواعد التحليل: بنستخدم قواعد Flutter الرسمية + شوية قواعد زيادة للجودة
+# Analysis rules: the official Flutter lints plus a few extra quality rules
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
@@ -8,8 +8,8 @@ analyzer:
     - ios/**
     - web/**
   errors:
-    # Flutter 3.47+ بينصح بـ package:material_ui، بس إحنا بنستخدم flutter/material
-    # علشان المشروع يشتغل على نسخ Flutter الأقدم كمان
+    # Flutter 3.47+ recommends package:material_ui, but we use flutter/material
+    # so the project also runs on older Flutter versions
     deprecated_member_use: ignore
 
 linter:

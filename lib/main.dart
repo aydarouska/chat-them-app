@@ -10,11 +10,11 @@ import 'core/env.dart';
 import 'core/providers.dart';
 import 'data/local_store.dart';
 
-/// نقطة البداية:
-/// 1) تجهيز تنسيق التواريخ بالعربي
-/// 2) تشغيل Supabase (لو المفاتيح موجودة)
-/// 3) فتح الداتابيز المحلية
-/// 4) تشغيل التطبيق
+/// Entry point:
+/// 1) Set up Arabic date formatting
+/// 2) Start Supabase (if the keys are present)
+/// 3) Open the local database
+/// 4) Run the app
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ar');
@@ -27,16 +27,16 @@ Future<void> main() async {
   await Supabase.initialize(
     url: Env.supabaseUrl,
     anonKey: Env.supabaseAnonKey,
-    // تطبيق الحجز على نفس مشروع Supabase ونفس الدومين (github.io)، والاسم الافتراضي لمكان حفظ الدخول
-    // بيتعمل من اسم المشروع، يعني التطبيقين هيقروا نفس الجلسة واللي داخل الحجز يلاقي نفسه داخل الشات بحسابه.
-    // فبندي الشات اسم خاص بيه علشان كل تطبيق يفضل بدخوله لوحده
+    // The booking app is on the same Supabase project and the same domain (github.io), and the default name
+    // of the session storage comes from the project, so both apps would share one session and sign each other in.
+    // Giving the chat its own name keeps each app's sign-in separate
     authOptions: FlutterAuthClientOptions(
       localStorage: SharedPreferencesLocalStorage(persistSessionKey: 'chat_them_session'),
     ),
   );
-  // على الويب (نسخة التجربة في البورتفوليو) مفيش SQLite جوه المتصفح،
-  // فبنستخدم نسخة SQLite متحولة لـ WebAssembly (ملفي sqlite3.wasm و sqflite_sw.js في فولدر web)
-  // ونديها اسم ملف بس من غير مسار، لأن المتصفح مالوش فولدرات
+  // On the web (the portfolio demo) there is no SQLite in the browser,
+  // so we use a SQLite build compiled to WebAssembly (sqlite3.wasm and sqflite_sw.js in the web folder)
+  // and give it just a file name with no path, because the browser has no folders
   final local = kIsWeb
       ? await LocalStore.open(path: 'chat_them.db', factory: databaseFactoryFfiWeb)
       : await LocalStore.open();
@@ -47,7 +47,7 @@ Future<void> main() async {
   ));
 }
 
-/// شاشة بتظهر للمطور لو نسي يحط ملف env.json
+/// Shown to the developer if they forgot to add env.json
 class _MissingEnvApp extends StatelessWidget {
   const _MissingEnvApp();
 

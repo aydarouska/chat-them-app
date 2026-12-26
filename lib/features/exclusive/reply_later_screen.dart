@@ -9,9 +9,9 @@ import '../../data/models.dart';
 import '../home/chat_list_controller.dart';
 
 /// =====================================================================
-/// ⏰ "ارد بعدين" — كل الرسايل اللي قلت هترد عليها في مكان واحد
-/// التذكير بيوصل كإشعار في ميعاده (pg_cron على السيرفر كل دقيقة)
-/// حتى لو التطبيق مقفول.
+/// ⏰ "Reply later" — every message you said you would answer, in one place
+/// The reminder arrives as a notification on time (pg_cron on the server, every minute),
+/// even if the app is closed.
 /// =====================================================================
 class _Reminder {
   _Reminder(this.id, this.remindAt, this.message, this.conversationId);
@@ -104,7 +104,7 @@ class ReplyLaterScreen extends ConsumerWidget {
                   onTap: () async {
                     await context.push('/chat/${r.conversationId}');
                     if (!context.mounted) return;
-                    // بعد الرجوع: نسأله لو رد خلاص
+                    // On return: ask the user whether they have replied
                     final replied = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(

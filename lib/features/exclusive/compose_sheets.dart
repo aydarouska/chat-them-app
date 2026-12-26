@@ -4,10 +4,10 @@ import 'package:geolocator/geolocator.dart';
 import '../../core/formatters.dart';
 
 /// =====================================================================
-/// شاشات صغيرة (Bottom Sheets) لإنشاء الرسايل الحصرية
+/// Small screens (bottom sheets) for creating the exclusive messages
 /// =====================================================================
 
-/// نتيجة شاشة "رسالة بمكان"
+/// Result of the "message at a place" sheet
 class GeoLockDraft {
   GeoLockDraft(this.text, this.lat, this.lng, this.radius, this.label);
   final String text;
@@ -17,18 +17,18 @@ class GeoLockDraft {
   final String label;
 }
 
-/// استخراج إحداثيات من رابط جوجل ماب أو من "lat, lng"
-/// أمثلة مدعومة:
+/// Extract coordinates from a Google Maps link or from "lat, lng"
+/// Supported examples:
 ///   30.0444, 31.2357
 ///   https://maps.google.com/?q=30.0444,31.2357
 ///   https://www.google.com/maps/place/.../@30.0444,31.2357,17z
 (double, double)? parseLatLng(String input) {
-  // التعبير: رقم عشري (ممكن سالب) ثم فاصلة ثم رقم عشري — بناخد أول مطابقة
+  // The expression: a decimal number (possibly negative), a comma, then another decimal number — we take the first match
   final match = RegExp(r'(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)').firstMatch(input);
   if (match == null) return null;
   final lat = double.parse(match.group(1)!);
   final lng = double.parse(match.group(2)!);
-  // خط العرض من -90 لـ 90 وخط الطول من -180 لـ 180
+  // Latitude from -90 to 90 and longitude from -180 to 180
   if (lat.abs() > 90 || lng.abs() > 180) return null;
   return (lat, lng);
 }
@@ -119,7 +119,7 @@ class _GeoLockSheetState extends State<_GeoLockSheet> {
           value: _radius,
           min: 50,
           max: 1000,
-          divisions: 19, // كل 50 متر خطوة: (1000 - 50) / 50 = 19
+          divisions: 19, // One step every 50 meters: (1000 - 50) / 50 = 19
           label: '${_radius.round()} م',
           onChanged: (v) => setState(() => _radius = v),
         ),
@@ -165,7 +165,7 @@ class _CapsuleSheet extends StatefulWidget {
 
 class _CapsuleSheetState extends State<_CapsuleSheet> {
   final _text = TextEditingController();
-  // الافتراضي: بكرة نفس الساعة
+  // Default: tomorrow at the same time
   DateTime _at = DateTime.now().add(const Duration(days: 1));
 
   Future<void> _pick() async {
@@ -174,7 +174,7 @@ class _CapsuleSheetState extends State<_CapsuleSheet> {
       context: context,
       initialDate: _at,
       firstDate: now,
-      lastDate: now.add(const Duration(days: 365 * 10)), // لحد 10 سنين قدام
+      lastDate: now.add(const Duration(days: 365 * 10)), // Up to 10 years ahead
     );
     if (d == null || !mounted) return;
     final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_at));
@@ -200,7 +200,7 @@ class _CapsuleSheetState extends State<_CapsuleSheet> {
           decoration: const InputDecoration(hintText: 'اكتب رسالة للمستقبل...'),
         ),
         const SizedBox(height: 12),
-        // اختيارات سريعة
+        // Quick choices
         Wrap(spacing: 8, children: [
           for (final (label, dur) in [
             ('بعد ساعة', const Duration(hours: 1)),
@@ -253,10 +253,10 @@ Future<String?> showNewNoteDialog(BuildContext context) {
   );
 }
 
-/// اختيار ميعاد "ارد بعدين"
+/// Choose the "reply later" time
 Future<DateTime?> showReplyLaterPicker(BuildContext context) async {
   final now = DateTime.now();
-  // الليلة 9 بالليل، ولو عدّت نخليها بكرة 9 الصبح
+  // Tonight at 9 PM, or tomorrow at 9 AM if that has passed
   final tonight = DateTime(now.year, now.month, now.day, 21);
   final tomorrowMorning = DateTime(now.year, now.month, now.day + 1, 9);
   final options = <(String, DateTime)>[

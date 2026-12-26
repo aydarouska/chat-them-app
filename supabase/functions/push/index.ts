@@ -1,20 +1,20 @@
 // =====================================================================
-// Edge Function: push — إرسال الإشعارات عن طريق Firebase Cloud Messaging (FCM v1)
-// بتتنادى من الداتابيز بس (pg_net) ومعاها سر مشترك x-push-secret.
+// Edge Function: push — sends notifications through Firebase Cloud Messaging (FCM v1)
+// Only called by the database (pg_net), with the shared secret x-push-secret.
 //
-// ملحوظة تشفير: الإشعار مافيهوش نص الرسالة لأن السيرفر نفسه مايعرفش يقراها
-// (تشفير طرف لطرف). بيظهر "رسالة جديدة من فلان" بس، زي Signal بالظبط.
+// Encryption note: the notification has no message text because the server itself cannot read it
+// (end-to-end encryption). It only shows "New message from someone", just like Signal.
 // =====================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { importPKCS8, SignJWT } from "npm:jose@5";
 
-// عميل بصلاحيات كاملة (service role) علشان يقرا توكنات الأعضاء
+// Client with full access (service role) so it can read the members' tokens
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
 
-// وصف نوع الرسالة بالعربي (بدل المحتوى المشفر)
+// Arabic description of the message kind (instead of the encrypted content)
 const kindLabel: Record<string, string> = {
   text: "رسالة جديدة",
   image: "📷 صورة",
@@ -26,7 +26,7 @@ const kindLabel: Record<string, string> = {
 };
 
 Deno.serve(async (req) => {
-  // الأمان: محدش يقدر ينادي الدالة غير الداتابيز اللي معاها السر
+  // Security: only the database, which holds the secret, can call this function
   if (req.headers.get("x-push-secret") !== Deno.env.get("PUSH_SECRET")) {
     return new Response("forbidden", { status: 403 });
   }
@@ -61,13 +61,13 @@ async function handleMessage(messageId: string) {
   ]);
 
   const now = Date.now();
-  // في الجروب العنوان = اسم الجروب، وفي الفردي = اسم اللي بعت
+  // In groups the title = the group name, in direct chats = the sender's name
   const title = conv?.kind === "group" ? `${conv.title}` : (sender?.display_name ?? "Chat Them");
   const text = conv?.kind === "group"
     ? `${sender?.display_name ?? ""}: ${kindLabel[msg.kind] ?? "رسالة جديدة"}`
     : (kindLabel[msg.kind] ?? "رسالة جديدة");
 
-  // نشيل اللي كاتم المحادثة لسه (muted_until في المستقبل) واللي مالوش توكن
+  // Skip anyone who still has the conversation muted (muted_until in the future) or has no token
   // deno-lint-ignore no-explicit-any
   const tokens: string[] = (members ?? []).flatMap((m: any) => {
     const token = m.chat_profiles?.fcm_token as string | undefined;
@@ -97,8 +97,8 @@ async function handleReminder(reminderId: string) {
 }
 
 // ---------------------------------------------------------------------
-// FCM v1: لازم توكن OAuth من حساب الخدمة (Service Account)
-// بنعمل JWT موقّع بالمفتاح الخاص ونبدله بتوكن من جوجل، ونحفظه ساعة إلا 5 دقايق
+// FCM v1: needs an OAuth token from the service account
+// Create a JWT signed with the private key, exchange it for a Google token, and keep it for an hour minus 5 minutes
 // ---------------------------------------------------------------------
 let cachedToken: { value: string; expires: number } | null = null;
 
@@ -123,14 +123,14 @@ async function googleAccessToken(sa: { client_email: string; private_key: string
     }),
   });
   const data = await res.json();
-  // 55 دقيقة = 55 * 60 * 1000 ملي ثانية (أقل من الساعة بشوية للأمان)
+  // 55 minutes = 55 * 60 * 1000 ms (a little under an hour, to be safe)
   cachedToken = { value: data.access_token, expires: Date.now() + 55 * 60 * 1000 };
   return cachedToken.value;
 }
 
 async function sendFcm(token: string, title: string, body: string, data: Record<string, string>) {
   const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
-  if (!raw) return; // Firebase مش متظبط لسه => مفيش إشعارات
+  if (!raw) return; // Firebase isn't set up yet => no notifications
   const sa = JSON.parse(raw);
   const accessToken = await googleAccessToken(sa);
 
@@ -151,7 +151,7 @@ async function sendFcm(token: string, title: string, body: string, data: Record<
     },
   );
 
-  // التوكن مات (المستخدم مسح التطبيق) => نمسحه من البروفايل
+  // Dead token (the user uninstalled the app) => clear it from the profile
   if (res.status === 404 || res.status === 400) {
     await admin.from("chat_profiles").update({ fcm_token: null }).eq("fcm_token", token);
   }

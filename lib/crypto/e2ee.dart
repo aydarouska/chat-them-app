@@ -4,37 +4,37 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 /// =====================================================================
-/// التشفير طرف لطرف (End-to-End Encryption)
+/// End-to-end encryption
 ///
-/// الفكرة ببساطة:
-/// 1) كل جهاز عنده زوج مفاتيح X25519: مفتاح خاص (مابيخرجش من الموبايل)
-///    ومفتاح عام (بيترفع على البروفايل).
-/// 2) كل رسالة ليها "مفتاح محتوى" عشوائي 32 بايت (K)، والرسالة بتتشفر بيه بـ AES-256-GCM.
-/// 3) مفتاح المحتوى K نفسه بيتشفر لكل عضو في المحادثة لوحده ("تغليف"):
-///    سر مشترك = X25519(مفتاحي الخاص، مفتاحه العام) ثم HKDF => مفتاح تغليف.
-/// 4) السيرفر بيشوف بس نص مشفر + مفاتيح مغلفة => مايقدرش يقرا أي حاجة.
+/// The idea in short:
+/// 1) Each device has an X25519 key pair: a private key (never leaves the phone)
+///    and a public key (uploaded to the profile).
+/// 2) Each message has a random 32-byte "content key" (K), and is encrypted with it using AES-256-GCM.
+/// 3) The content key K is itself encrypted separately for each conversation member ("wrapping"):
+///    shared secret = X25519(my private key, their public key), then HKDF => wrapping key.
+/// 4) The server only sees ciphertext + wrapped keys => it cannot read anything.
 ///
-/// ده نفس فكرة "Sender Keys / multi-recipient" اللي بيستخدمها Signal وواتساب
-/// بشكل مبسط: الرسالة بتتشفر مرة واحدة مهما كان عدد أعضاء الجروب،
-/// والمغلف بس اللي بيتكرر (32 بايت لكل عضو).
+/// This is the same "Sender Keys / multi-recipient" idea used by Signal and WhatsApp,
+/// simplified: the message is encrypted once no matter how many members the group has,
+/// and only the wrapped key is repeated (32 bytes per member).
 /// =====================================================================
 class E2ee {
   E2ee._();
 
   static final X25519 _x25519 = X25519();
   static final AesGcm _aes = AesGcm.with256bits();
-  // HKDF بيحوّل السر المشترك لمفتاح قوي بطول 32 بايت
+  // HKDF turns the shared secret into a strong 32-byte key
   static final Hkdf _hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
 
-  /// المفتاح المحجوز في خريطة keys اللي فيه المفتاح العام بتاع اللي بعت
-  /// (علشان لو غيّر مفتاحه بعدين، الرسايل القديمة تفضل تتفك)
+  /// The reserved key in the keys map that holds the sender's public key
+  /// (so old messages can still be decrypted if the sender changes their key later)
   static const senderKeyField = '_spk';
 
   // -------------------------------------------------------------------
-  // المفاتيح
+  // Keys
   // -------------------------------------------------------------------
 
-  /// توليد زوج مفاتيح جديد — بيرجع (الخاص، العام) Base64
+  /// Generate a new key pair — returns (private, public) in Base64
   static Future<({String privateKey, String publicKey})> generateIdentity() async {
     final kp = await _x25519.newKeyPair();
     final priv = await kp.extractPrivateKeyBytes();
@@ -42,23 +42,23 @@ class E2ee {
     return (privateKey: base64Encode(priv), publicKey: base64Encode(pub.bytes));
   }
 
-  /// استرجاع المفتاح العام من الخاص (للتأكد إن المرفوع على البروفايل مطابق)
+  /// Derive the public key from the private one (to check that the profile has the matching key)
   static Future<String> publicKeyOf(String privateKeyB64) async {
     final kp = await _x25519.newKeyPairFromSeed(base64Decode(privateKeyB64));
     final pub = await kp.extractPublicKey();
     return base64Encode(pub.bytes);
   }
 
-  /// مفتاح محتوى عشوائي 32 بايت
+  /// Random 32-byte content key
   static Future<Uint8List> newContentKey() async {
     final k = await _aes.newSecretKey();
     return Uint8List.fromList(await k.extractBytes());
   }
 
   // -------------------------------------------------------------------
-  // التشفير المتماثل (AES-256-GCM)
-  // الناتج = nonce (12 بايت) + النص المشفر + mac (16 بايت)
-  // الـ mac بيضمن إن محدش عدّل في الرسالة في السكة
+  // Symmetric encryption (AES-256-GCM)
+  // Output = nonce (12 bytes) + ciphertext + mac (16 bytes)
+  // The mac guarantees that nobody altered the message on the way
   // -------------------------------------------------------------------
 
   static Future<Uint8List> encryptBytes(List<int> clear, List<int> key) async {
@@ -71,22 +71,22 @@ class E2ee {
     return Uint8List.fromList(await _aes.decrypt(box, secretKey: SecretKey(key)));
   }
 
-  /// تشفير JSON => Base64
+  /// Encrypt JSON => Base64
   static Future<String> encryptJson(Map<String, dynamic> payload, List<int> key) async =>
       base64Encode(await encryptBytes(utf8.encode(jsonEncode(payload)), key));
 
-  /// فك Base64 => JSON
+  /// Decrypt Base64 => JSON
   static Future<Map<String, dynamic>> decryptJson(String ciphertextB64, List<int> key) async {
     final clear = await decryptBytes(base64Decode(ciphertextB64), key);
     return jsonDecode(utf8.decode(clear)) as Map<String, dynamic>;
   }
 
   // -------------------------------------------------------------------
-  // السر المشترك بين اتنين (X25519 + HKDF)
+  // The shared secret between two people (X25519 + HKDF)
   // -------------------------------------------------------------------
 
-  /// [info] بيفصل الاستخدامات عن بعض: نفس السر المشترك بيطلع مفتاح مختلف
-  /// لتغليف الرسايل عن مفتاح المسودة اللايف، فلو واحد اتكشف التاني يفضل آمن.
+  /// [info] keeps the uses separate: the same shared secret yields one key
+  /// for wrapping messages and another for the live draft, so if one leaks the other stays safe.
   static Future<Uint8List> deriveSharedKey({
     required String myPrivateKey,
     required String theirPublicKey,
@@ -99,17 +99,17 @@ class E2ee {
     );
     final derived = await _hkdf.deriveKey(
       secretKey: shared,
-      nonce: utf8.encode('chat-them-v1'), // salt ثابت للتطبيق
+      nonce: utf8.encode('chat-them-v1'), // Fixed salt for the app
       info: utf8.encode(info),
     );
     return Uint8List.fromList(await derived.extractBytes());
   }
 
   // -------------------------------------------------------------------
-  // تغليف مفتاح المحتوى لكل الأعضاء
+  // Wrap the content key for every member
   // -------------------------------------------------------------------
 
-  /// [recipients]: user_id => المفتاح العام بتاعه (لازم تشمل نفسي علشان أقرا رسايلي)
+  /// [recipients]: user_id => their public key (must include myself so I can read my own messages)
   static Future<Map<String, String>> wrapForRecipients({
     required List<int> contentKey,
     required String myPrivateKey,
@@ -127,8 +127,8 @@ class E2ee {
     return out;
   }
 
-  /// فك المغلف بتاعي من خريطة keys — بيرجع null لو الرسالة مش متشفرة ليا
-  /// (مثلًا اتبعتت قبل ما أدخل الجروب، أو لجهازي القديم)
+  /// Unwrap my copy from the keys map — returns null if the message was not encrypted for me
+  /// (e.g. it was sent before I joined the group, or to my old device)
   static Future<Uint8List?> unwrapMine({
     required Map<String, dynamic> keys,
     required String myUserId,
@@ -149,15 +149,15 @@ class E2ee {
     }
   }
 
-  /// "بصمة الأمان": 60 رقم بيتكونوا من المفتاحين، الطرفين يقارنوها
-  /// لو متطابقة => مفيش حد في النص (زي Safety Number في Signal)
+  /// "Safety number": 60 digits derived from both keys, for the two sides to compare
+  /// If they match => nobody is in the middle (like Signal's Safety Number)
   static Future<String> safetyNumber(String pubA, String pubB) async {
-    // بنرتب المفتاحين علشان الرقم يطلع نفسه عند الطرفين
+    // Sort the two keys so both sides get the same number
     final sorted = [pubA, pubB]..sort();
     final hash = await Sha256().hash(utf8.encode(sorted.join('|')));
     final digits = StringBuffer();
     for (var i = 0; i < 30; i++) {
-      // كل بايتين => رقم من 00 لـ 99 (باقي القسمة على 100)
+      // Every two bytes => a number from 00 to 99 (remainder of dividing by 100)
       final v = ((hash.bytes[i] << 8) | hash.bytes[i + 1]) % 100;
       digits.write(v.toString().padLeft(2, '0'));
       if (i % 5 == 4 && i != 29) digits.write(' ');

@@ -1,11 +1,11 @@
 // =====================================================================
-// اختبار ضغط على الـ Realtime بـ k6
-// كل مستخدم افتراضي (VU) بيدخل قناة المحادثة ويبعت "بيكتب..." كل 2.5 ثانية
-// وبنقيس الوقت من الإرسال لحد ما الرسالة ترجع (round-trip).
+// Realtime load test with k6
+// Each virtual user (VU) joins the conversation channel and sends "typing..." every 2.5 seconds,
+// and we measure the time from sending until the message comes back (round trip).
 //
-// التشغيل:
+// Run with:
 //   k6 run -e SUPABASE_URL=https://xxx.supabase.co -e ANON_KEY=... \
-//          -e ACCESS_TOKEN=<jwt لمستخدم عضو> -e CONV_ID=<id المحادثة> load-test/realtime_typing.js
+//          -e ACCESS_TOKEN=<jwt of a member user> -e CONV_ID=<conversation id> load-test/realtime_typing.js
 // =====================================================================
 import ws from 'k6/ws';
 import { check } from 'k6';
@@ -15,14 +15,14 @@ const rtt = new Trend('broadcast_round_trip_ms', true);
 const received = new Counter('broadcasts_received');
 
 export const options = {
-  // بنطلع تدريجيًا لـ 200 مستخدم متصلين في نفس الوقت
+  // Ramp up gradually to 200 users connected at once
   stages: [
     { duration: '30s', target: 50 },
     { duration: '1m', target: 200 },
     { duration: '30s', target: 0 },
   ],
   thresholds: {
-    // 95% من الرسايل لازم ترجع في أقل من 300 ملي ثانية
+    // 95% of messages must come back in under 300 ms
     broadcast_round_trip_ms: ['p(95)<300'],
   },
 };
@@ -35,7 +35,7 @@ export default function () {
 
   const res = ws.connect(url, {}, (socket) => {
     socket.on('open', () => {
-      // الانضمام للقناة الخاصة (Phoenix protocol)
+      // Join the private channel (Phoenix protocol)
       socket.send(JSON.stringify({
         topic, event: 'phx_join', ref: String(++ref),
         payload: {
@@ -44,12 +44,12 @@ export default function () {
         },
       }));
 
-      // نبض كل 25 ثانية علشان الاتصال مايتقفلش
+      // A heartbeat every 25 seconds keeps the connection open
       socket.setInterval(() => {
         socket.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++ref) }));
       }, 25000);
 
-      // "بيكتب..." كل 2.5 ثانية — ومعاها وقت الإرسال علشان نحسب الرجوع
+      // "Typing..." every 2.5 seconds — carrying the send time so we can compute the round trip
       socket.setInterval(() => {
         socket.send(JSON.stringify({
           topic, event: 'broadcast', ref: String(++ref),
