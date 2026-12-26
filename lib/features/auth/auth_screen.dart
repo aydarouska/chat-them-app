@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/providers.dart';
-import '../../core/theme.dart';
 import '../../core/demo_accounts.dart';
 import '../../core/env.dart';
 import '../../core/language_switch.dart';
@@ -115,17 +114,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   children: [
                     const Center(child: LanguageSwitch()),
                     const SizedBox(height: 24),
-                    Container(
-                      width: 84,
-                      height: 84,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(colors: [AppTheme.seed, AppTheme.accent]),
-                        boxShadow: [BoxShadow(color: AppTheme.seed.withValues(alpha: 0.35), blurRadius: 24)],
-                      ),
-                      child: const Icon(Icons.forum_rounded, color: Colors.white, size: 42),
-                    ),
+                    Center(child: Image.asset('assets/app_icon.png', width: 96, height: 96)),
                     const SizedBox(height: 16),
                     Text('Chat Them',
                         textAlign: TextAlign.center,

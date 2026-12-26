@@ -1,6 +1,6 @@
 <div align="center">
 
-# 💬 Chat Them
+# <img src="assets/app_icon.png" width="44" alt=""> Chat Them
 
 **A real-time, end-to-end encrypted messenger built with Flutter & Supabase —
 with geo-locked messages, time capsules and a live shared note.**
