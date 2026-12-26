@@ -17,6 +17,7 @@ import 'features/exclusive/shared_note_screen.dart';
 import 'features/group/conversation_info_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'l10n/app_strings.dart';
 
 /// Makes the router re-evaluate its redirect when the auth state changes
 class _AuthListenable extends ChangeNotifier {
@@ -102,10 +103,11 @@ class ChatThemApp extends ConsumerWidget {
           ),
         ),
       ),
-      // The app is Arabic, right to left
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
+      // The language the user picked (English by default); the layout direction follows it on its own
+      locale: ref.watch(settingsProvider.select((s) => s.locale)),
+      supportedLocales: [for (final s in AppStrings.supported) Locale(s.localeName)],
       localizationsDelegates: const [
+        AppStrings.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
@@ -152,6 +154,10 @@ class _SessionGateState extends ConsumerState<SessionGate> with WidgetsBindingOb
     final userId = ref.watch(supabaseProvider).auth.currentUser?.id;
     if (userId == null) return const SizedBox.shrink();
     final ready = ref.watch(sessionReadyProvider(userId));
+    // Notifications are written by the server, so it has to know when the language changes
+    ref.listen(settingsProvider.select((s) => s.locale.languageCode), (_, code) {
+      unawaited(ref.read(pushServiceProvider).saveLanguage(code));
+    });
 
     return ready.when(
       loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
@@ -162,11 +168,11 @@ class _SessionGateState extends ConsumerState<SessionGate> with WidgetsBindingOb
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.wifi_off_rounded, size: 48),
               const SizedBox(height: 12),
-              Text('حصلت مشكلة في الاتصال\n$e', textAlign: TextAlign.center),
+              Text(context.s.connectionProblem(e), textAlign: TextAlign.center),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () => ref.invalidate(sessionReadyProvider(userId)),
-                child: const Text('حاول تاني'),
+                child: Text(context.s.tryAgain),
               ),
             ]),
           ),
@@ -177,6 +183,7 @@ class _SessionGateState extends ConsumerState<SessionGate> with WidgetsBindingOb
           _pushStarted = true;
           final router = GoRouter.of(context);
           unawaited(ref.read(pushServiceProvider).init(onOpenConversation: (id) => router.go('/chat/$id')));
+          unawaited(ref.read(pushServiceProvider).saveLanguage(ref.read(settingsProvider).locale.languageCode));
         }
         return widget.child;
       },

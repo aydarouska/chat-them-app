@@ -1,5 +1,5 @@
 name: chat_them
-description: "Chat Them — تطبيق شات لحظي بتشفير طرف لطرف وميزات حصرية."
+description: "Chat Them: a real-time, end-to-end encrypted messenger with exclusive features."
 publish_to: 'none'
 version: 1.0.0+1
 

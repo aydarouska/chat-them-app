@@ -6,9 +6,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
+import '../../core/language_switch.dart';
+import '../../l10n/app_strings.dart';
 import '../home/chat_list_controller.dart';
 
-/// Settings: profile, privacy, tone check, sign out
+/// Settings: profile, language, privacy, tone check, sign out
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -38,8 +40,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: Text(label),
         content: TextField(controller: c, autofocus: true, maxLength: column == 'about' ? 140 : 40),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('حفظ')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.s.cancel)),
+          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(context.s.save)),
         ],
       ),
     );
@@ -80,7 +82,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final settings = ref.watch(settingsProvider);
     final me = _me;
     return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات')),
+      appBar: AppBar(title: Text(context.s.settings)),
       body: me == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(children: [
@@ -99,25 +101,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              Center(child: Text('@${me.username}')),
+              Center(child: Text(me.handle)),
               const SizedBox(height: 12),
               ListTile(
                 leading: const Icon(Icons.person_outline),
-                title: const Text('الاسم'),
+                title: Text(context.s.name),
                 subtitle: Text(me.name),
-                onTap: () => _editField('الاسم', 'display_name', me.displayName),
+                onTap: () => _editField(context.s.name, 'display_name', me.displayName),
               ),
               ListTile(
                 leading: const Icon(Icons.info_outline),
-                title: const Text('نبذة'),
-                subtitle: Text(me.about),
-                onTap: () => _editField('نبذة', 'about', me.about),
+                title: Text(context.s.about),
+                subtitle: Text(me.aboutText(context.s)),
+                onTap: () => _editField(context.s.about, 'about', me.aboutText(context.s)),
               ),
               const Divider(),
+              ListTile(
+                leading: const Icon(Icons.language_rounded),
+                title: Text(context.s.language),
+                trailing: const LanguageSwitch(),
+              ),
               SwitchListTile(
                 secondary: const Icon(Icons.visibility_outlined),
-                title: const Text('إظهار "متصل" و"آخر ظهور"'),
-                subtitle: const Text('لو قفلتها مش هتظهر متصل لحد'),
+                title: Text(context.s.showOnline),
+                subtitle: Text(context.s.showOnlineHint),
                 value: me.showLastSeen,
                 onChanged: (v) async {
                   await ref.read(chatServiceProvider).updateMyProfile({'show_last_seen': v});
@@ -127,21 +134,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               SwitchListTile(
                 secondary: const Text('🤖', style: TextStyle(fontSize: 22)),
-                title: const Text('فحص النبرة قبل الإرسال'),
-                subtitle: const Text('ينبهك لو رسالتك ممكن تتفهم عصبية ويقترح صياغة أهدى'),
+                title: Text(context.s.toneCheck),
+                subtitle: Text(context.s.toneCheckHint),
                 value: settings.toneCheck,
                 onChanged: settings.setToneCheck,
               ),
               const Divider(),
-              const ListTile(
-                leading: Icon(Icons.lock_outline_rounded),
-                title: Text('التشفير'),
-                subtitle: Text('كل الرسايل والصور والفويس متشفرة من طرف لطرف (X25519 + AES-256-GCM). '
-                    'المفتاح الخاص محفوظ في المخزن الآمن للموبايل بس.'),
+              ListTile(
+                leading: const Icon(Icons.lock_outline_rounded),
+                title: Text(context.s.encryption),
+                subtitle: Text(context.s.encryptionHint),
               ),
               ListTile(
                 leading: const Icon(Icons.logout_rounded, color: Colors.redAccent),
-                title: const Text('تسجيل خروج', style: TextStyle(color: Colors.redAccent)),
+                title: Text(context.s.signOut, style: const TextStyle(color: Colors.redAccent)),
                 onTap: _logout,
               ),
               const SizedBox(height: 24),

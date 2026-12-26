@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
+import '../../l10n/app_strings.dart';
 
 /// Create a group: name + member selection
 class NewGroupScreen extends ConsumerStatefulWidget {
@@ -33,8 +34,7 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
 
   Future<void> _create() async {
     if (_title.text.trim().isEmpty || _selected.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('اكتب اسم الجروب واختار عضو واحد على الأقل')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.s.groupNeedsNameAndMember)));
       return;
     }
     setState(() => _busy = true);
@@ -56,13 +56,13 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('جروب جديد')),
+      appBar: AppBar(title: Text(context.s.newGroup)),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: TextField(
             controller: _title,
-            decoration: const InputDecoration(hintText: 'اسم الجروب', prefixIcon: Icon(Icons.groups_rounded)),
+            decoration: InputDecoration(hintText: context.s.groupName, prefixIcon: const Icon(Icons.groups_rounded)),
           ),
         ),
         if (_selected.isNotEmpty)
@@ -88,7 +88,7 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: TextField(
             onChanged: _onQuery,
-            decoration: const InputDecoration(hintText: 'ضيف أعضاء', prefixIcon: Icon(Icons.person_add_alt)),
+            decoration: InputDecoration(hintText: context.s.addMembers, prefixIcon: const Icon(Icons.person_add_alt)),
           ),
         ),
         Expanded(
@@ -101,7 +101,7 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
                 value: picked,
                 secondary: Avatar(name: p.name, url: p.avatarUrl),
                 title: Text(p.name),
-                subtitle: Text('@${p.username}'),
+                subtitle: Text(p.handle),
                 onChanged: (_) => setState(() => picked ? _selected.remove(p.id) : _selected[p.id] = p),
               );
             },
@@ -111,7 +111,7 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _busy ? null : _create,
         icon: const Icon(Icons.check_rounded),
-        label: Text('اعمل الجروب (${_selected.length})'),
+        label: Text(context.s.createGroup(_selected.length)),
       ),
     );
   }

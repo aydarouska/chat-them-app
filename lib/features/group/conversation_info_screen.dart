@@ -6,6 +6,7 @@ import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../crypto/e2ee.dart';
 import '../../data/models.dart';
+import '../../l10n/app_strings.dart';
 import '../chat/chat_controller.dart';
 
 /// Conversation info: members and roles, mute, safety number, leaving
@@ -22,7 +23,7 @@ class ConversationInfoScreen extends ConsumerWidget {
     final amAdmin = me?.isAdmin ?? false;
     final otherId = ctrl.members.keys.where((id) => id != myId).firstOrNull;
     final other = otherId == null ? null : chat.profiles[otherId];
-    final title = ctrl.isGroup ? (ctrl.title ?? 'جروب') : (other?.name ?? '');
+    final title = ctrl.isGroup ? (ctrl.title ?? context.s.group) : (other?.name ?? '');
     final client = ref.read(supabaseProvider);
 
     Future<void> rpc(String fn, Map<String, dynamic> params) async {
@@ -44,37 +45,37 @@ class ConversationInfoScreen extends ConsumerWidget {
       });
 
     return Scaffold(
-      appBar: AppBar(title: Text(ctrl.isGroup ? 'معلومات الجروب' : 'معلومات الشات')),
+      appBar: AppBar(title: Text(ctrl.isGroup ? context.s.groupInfo : context.s.chatInfo)),
       body: ListView(children: [
         const SizedBox(height: 24),
         Center(child: Avatar(name: title, url: other?.avatarUrl, isGroup: ctrl.isGroup, radius: 48)),
         const SizedBox(height: 12),
         Center(child: Text(title, style: Theme.of(context).textTheme.headlineSmall)),
         if (other != null) ...[
-          Center(child: Text('@${other.username}')),
+          Center(child: Text(other.handle)),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(other.about, textAlign: TextAlign.center),
+            child: Text(other.aboutText(context.s), textAlign: TextAlign.center),
           ),
         ],
-        if (ctrl.isGroup) Center(child: Text('${members.length} عضو')),
+        if (ctrl.isGroup) Center(child: Text(context.s.memberCount(members.length))),
         const SizedBox(height: 12),
         const Divider(),
 
         // ---------------- Mute ----------------
         ListTile(
           leading: Icon(me?.isMuted ?? false ? Icons.volume_off_rounded : Icons.volume_up_rounded),
-          title: Text(me?.isMuted ?? false ? 'الإشعارات مكتومة' : 'كتم الإشعارات'),
+          title: Text(me?.isMuted ?? false ? context.s.muted : context.s.mute),
           onTap: () async {
             final choice = await showModalBottomSheet<Duration?>(
               context: context,
               builder: (ctx) => SafeArea(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   for (final (label, d) in [
-                    ('8 ساعات', const Duration(hours: 8)),
-                    ('أسبوع', const Duration(days: 7)),
-                    ('على طول', const Duration(days: 36500)), // 100 years = practically forever
-                    ('إلغاء الكتم', Duration.zero),
+                    (context.s.eightHours, const Duration(hours: 8)),
+                    (context.s.oneWeek, const Duration(days: 7)),
+                    (context.s.always, const Duration(days: 36500)), // 100 years = practically forever
+                    (context.s.unmute, Duration.zero),
                   ])
                     ListTile(title: Text(label), onTap: () => Navigator.pop(ctx, d)),
                 ]),
@@ -92,8 +93,8 @@ class ConversationInfoScreen extends ConsumerWidget {
         if (!ctrl.isGroup && other?.publicKey != null)
           ListTile(
             leading: const Icon(Icons.verified_user_outlined),
-            title: const Text('بصمة الأمان (التشفير)'),
-            subtitle: const Text('قارنوا الرقم ده على موبايلاتكم للتأكد إن مفيش حد في النص'),
+            title: Text(context.s.safetyNumber),
+            subtitle: Text(context.s.safetyNumberHint),
             onTap: () async {
               final mine = await E2ee.publicKeyOf(chat.keys.privateKey);
               final number = await E2ee.safetyNumber(mine, other!.publicKey!);
@@ -101,12 +102,12 @@ class ConversationInfoScreen extends ConsumerWidget {
               await showDialog<void>(
                 context: context,
                 builder: (ctx) => AlertDialog(
-                  title: const Text('🔐 بصمة الأمان'),
+                  title: Text(context.s.safetyNumberTitle),
                   content: Text(number,
                       textAlign: TextAlign.center,
                       textDirection: TextDirection.ltr,
                       style: const TextStyle(fontSize: 20, letterSpacing: 2, fontFamily: 'monospace')),
-                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام'))],
+                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.s.ok))],
                 ),
               );
             },
@@ -117,12 +118,12 @@ class ConversationInfoScreen extends ConsumerWidget {
           const Divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text('الأعضاء', style: Theme.of(context).textTheme.titleMedium),
+            child: Text(context.s.members, style: Theme.of(context).textTheme.titleMedium),
           ),
           if (amAdmin)
             ListTile(
               leading: const CircleAvatar(child: Icon(Icons.person_add_alt_1_rounded)),
-              title: const Text('ضيف أعضاء'),
+              title: Text(context.s.addMembers),
               onTap: () async {
                 final picked = await showDialog<Profile>(context: context, builder: (_) => const _PickUserDialog());
                 if (picked != null) {
@@ -136,11 +137,13 @@ class ConversationInfoScreen extends ConsumerWidget {
           for (final m in members)
             ListTile(
               leading: Avatar(name: chat.profiles[m.userId]?.name ?? '?', url: chat.profiles[m.userId]?.avatarUrl),
-              title: Text(m.userId == myId ? 'إنت' : (chat.profiles[m.userId]?.name ?? '')),
-              subtitle: Text('@${chat.profiles[m.userId]?.username ?? ''}'),
+              title: Text(m.userId == myId ? context.s.you : (chat.profiles[m.userId]?.name ?? '')),
+              subtitle: Text(chat.profiles[m.userId]?.handle ?? ''),
               trailing: m.role == 'member'
                   ? null
-                  : Chip(label: Text(m.role == 'owner' ? 'المالك' : 'أدمن'), visualDensity: VisualDensity.compact),
+                  : Chip(
+                      label: Text(m.role == 'owner' ? context.s.owner : context.s.admin),
+                      visualDensity: VisualDensity.compact),
               onLongPress: !amAdmin || m.userId == myId || m.role == 'owner'
                   ? null
                   : () async {
@@ -149,11 +152,11 @@ class ConversationInfoScreen extends ConsumerWidget {
                         builder: (ctx) => SafeArea(
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                             ListTile(
-                              title: Text(m.role == 'admin' ? 'شيل الأدمن' : 'خليه أدمن'),
+                              title: Text(m.role == 'admin' ? context.s.removeAdmin : context.s.makeAdmin),
                               onTap: () => Navigator.pop(ctx, 'role'),
                             ),
                             ListTile(
-                              title: const Text('شيله من الجروب', style: TextStyle(color: Colors.redAccent)),
+                              title: Text(context.s.removeFromGroup, style: const TextStyle(color: Colors.redAccent)),
                               onTap: () => Navigator.pop(ctx, 'remove'),
                             ),
                           ]),
@@ -166,7 +169,8 @@ class ConversationInfoScreen extends ConsumerWidget {
                           'p_role': m.role == 'admin' ? 'member' : 'admin',
                         });
                       } else if (action == 'remove') {
-                        await rpc('chat_remove_group_member', {'p_conversation_id': conversationId, 'p_user_id': m.userId});
+                        await rpc(
+                            'chat_remove_group_member', {'p_conversation_id': conversationId, 'p_user_id': m.userId});
                       }
                     },
             ),
@@ -174,7 +178,7 @@ class ConversationInfoScreen extends ConsumerWidget {
           if (me?.role != 'owner')
             ListTile(
               leading: const Icon(Icons.logout_rounded, color: Colors.redAccent),
-              title: const Text('اخرج من الجروب', style: TextStyle(color: Colors.redAccent)),
+              title: Text(context.s.leaveGroup, style: const TextStyle(color: Colors.redAccent)),
               onTap: () async {
                 await client
                     .rpc('chat_remove_group_member', params: {'p_conversation_id': conversationId, 'p_user_id': myId});
@@ -183,7 +187,7 @@ class ConversationInfoScreen extends ConsumerWidget {
             ),
         ],
         const SizedBox(height: 24),
-        const Center(child: Text('🔒 الرسايل والميديا متشفرة من طرف لطرف')),
+        Center(child: Text(context.s.encryptedFooter)),
         const SizedBox(height: 24),
       ]),
     );
@@ -204,14 +208,14 @@ class _PickUserDialogState extends ConsumerState<_PickUserDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('ضيف عضو'),
+      title: Text(context.s.addMember),
       content: SizedBox(
         width: 320,
         height: 360,
         child: Column(children: [
           TextField(
             autofocus: true,
-            decoration: const InputDecoration(hintText: 'اسم المستخدم', prefixIcon: Icon(Icons.search)),
+            decoration: InputDecoration(hintText: context.s.username, prefixIcon: const Icon(Icons.search)),
             onChanged: (q) async {
               final r = await ref.read(chatServiceProvider).searchUsers(q);
               if (mounted) setState(() => _results = r);
@@ -223,7 +227,7 @@ class _PickUserDialogState extends ConsumerState<_PickUserDialog> {
                 ListTile(
                   leading: Avatar(name: p.name, url: p.avatarUrl, radius: 18),
                   title: Text(p.name),
-                  subtitle: Text('@${p.username}'),
+                  subtitle: Text(p.handle),
                   onTap: () => Navigator.pop(context, p),
                 ),
             ]),

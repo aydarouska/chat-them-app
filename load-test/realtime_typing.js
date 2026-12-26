@@ -69,5 +69,5 @@ export default function () {
     socket.setTimeout(() => socket.close(), 60000);
   });
 
-  check(res, { 'اتصل بنجاح (101)': (r) => r && r.status === 101 });
+  check(res, { 'connected (101)': (r) => r && r.status === 101 });
 }

@@ -8,7 +8,7 @@ with geo-locked messages, time capsules and a live shared note.**
 ![Flutter](https://img.shields.io/badge/Flutter-3.47+-02569B?logo=flutter)
 ![Supabase](https://img.shields.io/badge/Supabase-Realtime%20%7C%20Postgres-3ECF8E?logo=supabase)
 ![E2EE](https://img.shields.io/badge/E2EE-X25519%20%2B%20AES--256--GCM-5B3CC4)
-![Tests](https://img.shields.io/badge/tests-33%20passing-success)
+![Tests](https://img.shields.io/badge/tests-38%20passing-success)
 ![License](https://img.shields.io/badge/license-All%20rights%20reserved-lightgrey)
 
 [English](#english) · [العربية](#arabic) · [دليل التشغيل بالتفصيل](SETUP_AR.md)
@@ -47,6 +47,7 @@ Chat Them is a mobile messenger that works offline, encrypts content end to end,
 | 👥 **Groups** | Owner / admin / member roles, add & remove, "read by" list |
 | 🟢 **Online / last seen** | Realtime Presence + heartbeat, with a privacy switch |
 | ↩️ Replies · ❤️ Reactions · 🗑️ Delete for everyone · 🔕 Mute · 🔔 Push (FCM v1) | |
+| 🌍 **English & Arabic** | Switch from the sign-in screen or Settings; English is the default. Dates, layout direction (LTR / RTL) and notifications follow the language |
 | 📴 **Offline-first** | SQLite cache + outbox queue: open chats instantly, write offline, auto-send when back online |
 
 ### 🚀 Signature features
@@ -129,6 +130,7 @@ flowchart LR
 ```
 lib/
 ├── core/          env, theme, router-wide providers, UUIDv7, formatters, shared widgets
+├── l10n/          every UI text: one abstract class, one file per language (a missing text = compile error)
 ├── crypto/        e2ee.dart (all cryptography) · key_store.dart (secure key storage)
 ├── data/          models, ChatService (sync, outbox, decrypt), LocalStore (SQLite),
 │                  MediaService (encrypted media), OnlineService, PushService
@@ -181,7 +183,7 @@ Everything else (chat, media, E2EE, groups, geo/time locks, shared notes, live t
 ## 🧪 Tests
 
 ```bash
-flutter test          # 33 unit tests: crypto, CRDT convergence, outbox, UUIDv7, parsers
+flutter test          # 38 tests: crypto, languages, CRDT convergence, outbox, UUIDv7, parsers
 flutter analyze       # zero issues
 ```
 CI (GitHub Actions — `.github/workflows/ci.yml`) also applies every migration to a real Postgres 16 and runs a permission scenario: non-members can't read, users can't impersonate, time capsules refuse early unlocks, geo locks refuse at 912 m and open at 60 m.
@@ -226,6 +228,7 @@ All rights reserved. The code is public for portfolio and evaluation purposes on
 - رسايل لحظية، وصور، وفويس نوت، وملفات.
 - جروبات بصلاحيات (مالك، أدمن، عضو).
 - علامة وصلت واتقرت، و"بيكتب..."، وآخر ظهور.
+- عربي وإنجليزي: الإنجليزي هو الافتراضي، وتقدر تغيّر اللغة من شاشة الدخول أو الإعدادات، والاتجاه والتواريخ والإشعارات بتتغير معاها.
 - شغال من غير نت، والرسايل بتتبعت لوحدها أول ما النت يرجع.
 
 ### الحاجات المميزة

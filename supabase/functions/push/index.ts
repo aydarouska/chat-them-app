@@ -14,16 +14,40 @@ const admin = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
 
-// Arabic description of the message kind (instead of the encrypted content)
-const kindLabel: Record<string, string> = {
-  text: "رسالة جديدة",
-  image: "📷 صورة",
-  voice: "🎤 رسالة صوتية",
-  file: "📎 ملف",
-  geo_locked: "📍 رسالة مقفولة بمكان",
-  time_capsule: "⏳ كبسولة زمنية",
-  shared_note: "✍️ ورقة مشتركة",
+// Notification texts in the app's languages. kinds = a description of the message (instead of the encrypted content)
+const texts = {
+  en: {
+    newMessage: "New message",
+    kinds: {
+      text: "New message",
+      image: "📷 Photo",
+      voice: "🎤 Voice message",
+      file: "📎 File",
+      geo_locked: "📍 Locked at a place",
+      time_capsule: "⏳ Time capsule",
+      shared_note: "✍️ Shared note",
+    } as Record<string, string>,
+    reminderTitle: "⏰ Reply later",
+    reminderBody: "There is a message you wanted to reply to",
+  },
+  ar: {
+    newMessage: "رسالة جديدة",
+    kinds: {
+      text: "رسالة جديدة",
+      image: "📷 صورة",
+      voice: "🎤 رسالة صوتية",
+      file: "📎 ملف",
+      geo_locked: "📍 رسالة مقفولة بمكان",
+      time_capsule: "⏳ كبسولة زمنية",
+      shared_note: "✍️ ورقة مشتركة",
+    } as Record<string, string>,
+    reminderTitle: "⏰ ارد بعدين",
+    reminderBody: "فيه رسالة كنت عايز ترد عليها",
+  },
 };
+
+/** The texts in the receiver's language (English when it is missing) */
+const textsFor = (language?: string) => (language === "ar" ? texts.ar : texts.en);
 
 Deno.serve(async (req) => {
   // Security: only the database, which holds the secret, can call this function
@@ -55,7 +79,7 @@ async function handleMessage(messageId: string) {
     admin.from("chat_conversations").select("kind, title").eq("id", msg.conversation_id).single(),
     admin
       .from("chat_conversation_members")
-      .select("user_id, muted_until, chat_profiles(fcm_token)")
+      .select("user_id, muted_until, chat_profiles(fcm_token, language)")
       .eq("conversation_id", msg.conversation_id)
       .neq("user_id", msg.sender_id),
   ]);
@@ -63,33 +87,36 @@ async function handleMessage(messageId: string) {
   const now = Date.now();
   // In groups the title = the group name, in direct chats = the sender's name
   const title = conv?.kind === "group" ? `${conv.title}` : (sender?.display_name ?? "Chat Them");
-  const text = conv?.kind === "group"
-    ? `${sender?.display_name ?? ""}: ${kindLabel[msg.kind] ?? "رسالة جديدة"}`
-    : (kindLabel[msg.kind] ?? "رسالة جديدة");
+  const prefix = conv?.kind === "group" ? `${sender?.display_name ?? ""}: ` : "";
 
   // Skip anyone who still has the conversation muted (muted_until in the future) or has no token
   // deno-lint-ignore no-explicit-any
-  const tokens: string[] = (members ?? []).flatMap((m: any) => {
+  const receivers: { token: string; language?: string }[] = (members ?? []).flatMap((m: any) => {
     const token = m.chat_profiles?.fcm_token as string | undefined;
     const muted = m.muted_until && new Date(m.muted_until).getTime() > now;
-    return token && !muted ? [token] : [];
+    return token && !muted ? [{ token, language: m.chat_profiles?.language }] : [];
   });
 
-  await Promise.all(tokens.map((t) =>
-    sendFcm(t, title, text, { conversation_id: msg.conversation_id, message_id: msg.id })
-  ));
+  await Promise.all(receivers.map((r) => {
+    const t = textsFor(r.language);
+    return sendFcm(r.token, title, prefix + (t.kinds[msg.kind] ?? t.newMessage), {
+      conversation_id: msg.conversation_id,
+      message_id: msg.id,
+    });
+  }));
 }
 
 async function handleReminder(reminderId: string) {
   const { data: r } = await admin
     .from("chat_reminders")
-    .select("id, user_id, conversation_id, message_id, chat_profiles(fcm_token)")
+    .select("id, user_id, conversation_id, message_id, chat_profiles(fcm_token, language)")
     .eq("id", reminderId)
     .single();
   // deno-lint-ignore no-explicit-any
-  const token = (r as any)?.chat_profiles?.fcm_token;
-  if (!r || !token) return;
-  await sendFcm(token, "⏰ ارد بعدين", "فيه رسالة كنت عايز ترد عليها", {
+  const profile = (r as any)?.chat_profiles;
+  if (!r || !profile?.fcm_token) return;
+  const t = textsFor(profile.language);
+  await sendFcm(profile.fcm_token, t.reminderTitle, t.reminderBody, {
     conversation_id: r.conversation_id,
     message_id: r.message_id,
     reminder_id: r.id,

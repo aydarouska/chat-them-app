@@ -22,7 +22,7 @@ void main() {
         payload: {'t': 'msg $id'},
       );
 
-  test('الكاش بيرجع الرسايل مترتبة ومعاها المحتوى المفكوك', () async {
+  test('the cache returns messages in order with their decrypted content', () async {
     await store.upsertMessage('me', msg('b', 2));
     await store.upsertMessage('me', msg('a', 1));
     await store.upsertMessage('me', msg('x', 3, conv: 'c2'));
@@ -32,7 +32,7 @@ void main() {
     expect(await store.newestTimestamp('me', 'c1'), DateTime.utc(2026, 12, 6, 10, 2));
   });
 
-  test('التحميل لورا (before) والحد (limit)', () async {
+  test('loading older messages (before) and the limit', () async {
     for (var i = 0; i < 10; i++) {
       await store.upsertMessage('me', msg('m$i', i));
     }
@@ -40,7 +40,7 @@ void main() {
     expect(older.map((m) => m.id), ['m2', 'm3', 'm4']);
   });
 
-  test('الطابور: إضافة وترتيب ومحاولات وحذف', () async {
+  test('outbox: add, order, attempts and remove', () async {
     await store.enqueue('me', msg('q2', 2));
     await store.enqueue('me', msg('q1', 1));
     var pending = await store.pending('me');

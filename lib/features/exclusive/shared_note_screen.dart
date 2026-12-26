@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/uuid_v7.dart';
 import '../../crypto/e2ee.dart';
 import '../../data/models.dart';
+import '../../l10n/app_strings.dart';
 import '../chat/chat_controller.dart';
 import 'crdt.dart';
 
@@ -30,6 +31,7 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
   final _input = TextEditingController();
   StreamSubscription<Map<String, dynamic>>? _sub;
   bool _loading = true;
+  bool _keyMissing = false;
   String? _error;
 
   ChatController get _ctrl => ref.read(chatControllerProvider(widget.conversationId));
@@ -46,7 +48,10 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
   Future<void> _load() async {
     try {
       final key = _note?.contentKey;
-      if (key == null) throw 'مش قادرين نفك مفتاح الورقة على الجهاز ده';
+      if (key == null) {
+        _keyMissing = true;
+        return;
+      }
 
       // Listen for new operations first, so nothing is missed while loading the old ones
       _sub = _ctrl.noteOps.where((r) => r['note_id'] == widget.noteId).listen((r) => _ingest(r, key));
@@ -92,7 +97,7 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
     try {
       await _ctrl.chat.client.from('chat_note_ops').insert(rows);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ماتبعتش: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.s.notSent(e))));
     }
   }
 
@@ -116,11 +121,11 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
     final v = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('تعديل'),
+        title: Text(context.s.edit),
         content: TextField(controller: c, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('حفظ')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.s.cancel)),
+          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(context.s.save)),
         ],
       ),
     );
@@ -147,22 +152,22 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_note?.payload?['title'] as String? ?? 'ورقة مشتركة'),
-          Text('$done من ${items.length} خلصوا · لايف 🔴 · متشفرة 🔒',
+          Text(_note?.payload?['title'] as String? ?? context.s.sharedNote),
+          Text(context.s.noteStatus(done, items.length),
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
         ]),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Text(_error!))
+          : _keyMissing || _error != null
+              ? Center(child: Text(_keyMissing ? context.s.noteKeyMissing : _error!))
               : Column(children: [
                   if (items.isNotEmpty)
                     // Progress bar = done ÷ total
                     LinearProgressIndicator(value: done / items.length, minHeight: 3),
                   Expanded(
                     child: items.isEmpty
-                        ? const Center(child: Text('ضيف أول بند تحت 👇'))
+                        ? Center(child: Text(context.s.addFirstItem))
                         : ListView.builder(
                             itemCount: items.length,
                             itemBuilder: (_, i) {
@@ -205,7 +210,7 @@ class _SharedNoteScreenState extends ConsumerState<SharedNoteScreen> {
                           child: TextField(
                             controller: _input,
                             onSubmitted: (_) => _add(),
-                            decoration: const InputDecoration(hintText: 'بند جديد...'),
+                            decoration: InputDecoration(hintText: context.s.newItem),
                           ),
                         ),
                         const SizedBox(width: 6),

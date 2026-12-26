@@ -6,6 +6,7 @@ import '../../core/formatters.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
+import '../../l10n/app_strings.dart';
 import '../home/chat_list_controller.dart';
 
 /// =====================================================================
@@ -60,16 +61,16 @@ class ReplyLaterScreen extends ConsumerWidget {
     final convs = {for (final c in ref.watch(chatListProvider).items) c.id: c};
 
     return Scaffold(
-      appBar: AppBar(title: const Text('⏰ ارد بعدين')),
+      appBar: AppBar(title: Text('⏰ ${context.s.replyLater}')),
       body: data.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (list) {
           if (list.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.alarm_on_rounded,
-              title: 'مفيش رسايل مستنياك 🎉',
-              subtitle: 'دوس مطوّل على أي رسالة واختار "ارد بعدين"',
+              title: context.s.noReminders,
+              subtitle: context.s.noRemindersHint,
             );
           }
           final now = DateTime.now().toUtc();
@@ -92,14 +93,15 @@ class ReplyLaterScreen extends ConsumerWidget {
                 child: ListTile(
                   leading: Avatar(name: sender?.name ?? '?', url: sender?.avatarUrl),
                   title: Text(
-                    conv == null ? (sender?.name ?? '') : conv.displayTitle(chat.myId),
+                    conv == null ? (sender?.name ?? '') : conv.displayTitle(chat.myId, context.s),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: Text(r.message?.preview() ?? 'رسالة', maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(r.message?.preview(context.s) ?? context.s.message,
+                      maxLines: 2, overflow: TextOverflow.ellipsis),
                   trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Icon(due ? Icons.notifications_active_rounded : Icons.schedule_rounded,
                         size: 18, color: due ? Colors.orange : null),
-                    Text(Fmt.chatListTime(r.remindAt), style: const TextStyle(fontSize: 11)),
+                    Text(Fmt.chatListTime(r.remindAt, context.s), style: const TextStyle(fontSize: 11)),
                   ]),
                   onTap: () async {
                     await context.push('/chat/${r.conversationId}');
@@ -108,13 +110,13 @@ class ReplyLaterScreen extends ConsumerWidget {
                     final replied = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: const Text('رديت؟'),
+                        title: Text(context.s.didYouReply),
                         actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('لسه')),
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.s.notYet)),
                           FilledButton(
                             style: FilledButton.styleFrom(minimumSize: const Size(80, 40)),
                             onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text('آه خلاص'),
+                            child: Text(context.s.yesDone),
                           ),
                         ],
                       ),

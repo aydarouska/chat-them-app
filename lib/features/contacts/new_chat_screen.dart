@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
+import '../../l10n/app_strings.dart';
 
 /// Search for a user and start a direct chat with them
 class NewChatScreen extends ConsumerStatefulWidget {
@@ -49,26 +50,26 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('شات جديد')),
+      appBar: AppBar(title: Text(context.s.newChat)),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.all(16),
           child: TextField(
             autofocus: true,
             onChanged: _onQuery,
-            decoration: const InputDecoration(hintText: 'اكتب اسم أو اسم مستخدم', prefixIcon: Icon(Icons.search)),
+            decoration: InputDecoration(hintText: context.s.searchPeople, prefixIcon: const Icon(Icons.search)),
           ),
         ),
         ListTile(
           leading: const CircleAvatar(child: Icon(Icons.group_add_rounded)),
-          title: const Text('جروب جديد'),
+          title: Text(context.s.newGroup),
           onTap: () => context.pushReplacement('/new-group'),
         ),
         const Divider(height: 1),
         if (_searching) const LinearProgressIndicator(),
         Expanded(
           child: _results.isEmpty
-              ? const EmptyState(icon: Icons.person_search_rounded, title: 'دوّر على صحابك باسم المستخدم')
+              ? EmptyState(icon: Icons.person_search_rounded, title: context.s.findFriends)
               : ListView.builder(
                   itemCount: _results.length,
                   itemBuilder: (_, i) {
@@ -76,7 +77,8 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                     return ListTile(
                       leading: Avatar(name: p.name, url: p.avatarUrl),
                       title: Text(p.name),
-                      subtitle: Text('@${p.username} · ${p.about}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${p.handle} · ${p.aboutText(context.s)}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
                       onTap: () => _open(p),
                     );
                   },

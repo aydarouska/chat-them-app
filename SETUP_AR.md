@@ -15,6 +15,7 @@
    - `supabase/migrations/20261206000003_realtime_storage_push.sql`
    - `supabase/migrations/20261218000004_harden_function_grants.sql`
    - `supabase/migrations/20261225000005_ensure_profile.sql`
+   - `supabase/migrations/20261226000006_language.sql`
 
    > كل الجداول والدوال بتبدأ بـ `chat_`، فينفع تشغّلهم جوه مشروع Supabase فيه تطبيق تاني من غير ما يتعارضوا.
 4. من **Authentication ← Sign In / Providers ← Email**: لو عايز تجرب بسرعة اقفل **Confirm email**

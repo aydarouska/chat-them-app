@@ -3,19 +3,24 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>علشان تسجل فويس نوت</string>
+	<string>To record voice notes</string>
 	<key>NSCameraUsageDescription</key>
-	<string>علشان تصور وتبعت صور</string>
+	<string>To take photos and send them</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>علشان تختار صور تبعتها</string>
+	<string>To pick photos to send</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>علشان تفتح الرسايل المقفولة بمكان أو تقفل رسالة على مكانك</string>
+	<string>To open messages locked at a place, or to lock a message to where you are</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ar</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

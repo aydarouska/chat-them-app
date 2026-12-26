@@ -57,7 +57,7 @@ select chat_mark_read(:'conv', now());
 select last_read_at > 'epoch' as bob_read from chat_conversation_members where user_id = auth.uid() and conversation_id = :'conv';
 
 -- Group
-select chat_create_group('الشلة', array['00000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-00000000000c']::uuid[]) as grp \gset
+select chat_create_group('Friends', array['00000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-00000000000c']::uuid[]) as grp \gset
 select user_id, role from chat_conversation_members where conversation_id = :'grp' order by role;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 \set ON_ERROR_STOP 0

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/uuid_v7.dart';
 import '../crypto/e2ee.dart';
 import '../crypto/key_store.dart';
+import '../l10n/app_strings.dart';
 import 'local_store.dart';
 import 'media_service.dart';
 import 'models.dart';
@@ -160,8 +161,9 @@ class ChatService {
 
     // Last message of each conversation (from the server) for the preview and unread count
     final lastIds = rows.map((r) => r['last_message_id']).whereType<String>().toList();
-    final lastRows =
-        lastIds.isEmpty ? <Map<String, dynamic>>[] : await client.from('chat_messages').select().inFilter('id', lastIds);
+    final lastRows = lastIds.isEmpty
+        ? <Map<String, dynamic>>[]
+        : await client.from('chat_messages').select().inFilter('id', lastIds);
     final lastById = {for (final r in lastRows) r['id'] as String: ChatMessage.fromRow(r)};
 
     final result = <ConversationSummary>[];
@@ -217,8 +219,8 @@ class ChatService {
   Future<Map<String, dynamic>> conversationRow(String id) async =>
       await client.from('chat_conversations').select().eq('id', id).single();
 
-  Future<void> markDelivered(String conversationId, DateTime until) =>
-      client.rpc('chat_mark_delivered', params: {'p_conversation_id': conversationId, 'p_until': until.toIso8601String()});
+  Future<void> markDelivered(String conversationId, DateTime until) => client
+      .rpc('chat_mark_delivered', params: {'p_conversation_id': conversationId, 'p_until': until.toIso8601String()});
 
   Future<void> markRead(String conversationId, DateTime until) =>
       client.rpc('chat_mark_read', params: {'p_conversation_id': conversationId, 'p_until': until.toIso8601String()});
@@ -418,7 +420,8 @@ class ChatService {
   // Other message operations
   // ===================================================================
 
-  Future<void> deleteForEveryone(String messageId) => client.rpc('chat_delete_message', params: {'p_message_id': messageId});
+  Future<void> deleteForEveryone(String messageId) =>
+      client.rpc('chat_delete_message', params: {'p_message_id': messageId});
 
   Future<void> react(String messageId, String? emoji) async {
     if (emoji == null) {
@@ -457,24 +460,35 @@ class ChatService {
   }
 }
 
+/// Reasons the server refuses to open a locked message
+enum UnlockFailure { tooEarly, locationRequired, tooFar, unknown }
+
 /// Why the message is still locked — turned into a message the user can understand
 class UnlockException implements Exception {
-  UnlockException(this.message, {this.remainingMeters});
+  const UnlockException(this.reason, {this.remainingMeters});
 
-  final String message;
+  final UnlockFailure reason;
   final int? remainingMeters;
 
   factory UnlockException.fromServer(String raw) {
-    if (raw.contains('LOCKED_TIME')) return UnlockException('لسه ميعادها ماجاش ⏳');
-    if (raw.contains('LOCATION_REQUIRED')) return UnlockException('محتاجين موقعك علشان نفتحها');
+    if (raw.contains('LOCKED_TIME')) return const UnlockException(UnlockFailure.tooEarly);
+    if (raw.contains('LOCATION_REQUIRED')) return const UnlockException(UnlockFailure.locationRequired);
     if (raw.contains('LOCKED_DISTANCE')) {
       // The message looks like "LOCKED_DISTANCE:350" — take the number after the :
       final meters = int.tryParse(raw.split('LOCKED_DISTANCE:').last.replaceAll(RegExp(r'[^0-9]'), ''));
-      return UnlockException('لسه فاضلك ${meters ?? '?'} متر توصل للمكان 📍', remainingMeters: meters);
+      return UnlockException(UnlockFailure.tooFar, remainingMeters: meters);
     }
-    return UnlockException('مش قادرين نفتح الرسالة دلوقتي');
+    return const UnlockException(UnlockFailure.unknown);
   }
 
+  /// The explanation in the app's language
+  String message(AppStrings s) => switch (reason) {
+        UnlockFailure.tooEarly => s.unlockTooEarly,
+        UnlockFailure.locationRequired => s.unlockNeedsLocation,
+        UnlockFailure.tooFar => s.unlockTooFar(remainingMeters ?? '?'),
+        UnlockFailure.unknown => s.unlockFailed,
+      };
+
   @override
-  String toString() => message;
+  String toString() => message(AppStrings.fallback);
 }

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
 import '../../data/chat_service.dart';
 import '../../data/models.dart';
+import '../../l10n/app_strings.dart';
 
 /// Chat list — updates live when an event arrives on the user's channel
 class ChatListController extends ChangeNotifier {
@@ -25,10 +26,10 @@ class ChatListController extends ChangeNotifier {
   String query = '';
 
   /// Filter by name from the search box above
-  List<ConversationSummary> get visible {
+  List<ConversationSummary> visible(AppStrings s) {
     if (query.trim().isEmpty) return items;
     final q = query.trim().toLowerCase();
-    return items.where((c) => c.displayTitle(chat.myId).toLowerCase().contains(q)).toList();
+    return items.where((c) => c.displayTitle(chat.myId, s).toLowerCase().contains(q)).toList();
   }
 
   int get totalUnread => items.fold(0, (sum, c) => sum + c.unread);

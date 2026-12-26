@@ -4,19 +4,27 @@ import 'package:chat_them/data/chat_service.dart';
 import 'package:chat_them/data/models.dart';
 import 'package:chat_them/features/chat/widgets/composer.dart';
 import 'package:chat_them/features/exclusive/compose_sheets.dart';
+import 'package:chat_them/l10n/strings_ar.dart';
+import 'package:chat_them/l10n/strings_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 void main() {
-  setUpAll(() => initializeDateFormatting('ar'));
+  const en = StringsEn();
+  const ar = StringsAr();
+
+  setUpAll(() async {
+    await initializeDateFormatting('en');
+    await initializeDateFormatting('ar');
+  });
 
   group('UuidV7', () {
-    test('الشكل صحيح والنسخة 7', () {
+    test('valid format, version 7', () {
       final id = UuidV7.generate();
       expect(id, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
     });
 
-    test('مترتبة حسب الوقت حتى في نفس الملي ثانية', () {
+    test('sorted by time even within the same millisecond', () {
       final fixed = DateTime.utc(2026, 12, 6, 12);
       final ids = List.generate(500, (_) => UuidV7.generate(now: fixed));
       final sorted = [...ids]..sort();
@@ -24,7 +32,7 @@ void main() {
       expect(ids.toSet().length, ids.length); // no duplicates
     });
 
-    test('نقدر نطلع الوقت من الـ id', () {
+    test('the time can be read back from the id', () {
       final t = DateTime.utc(2030, 1, 1, 10, 30);
       final id = UuidV7.generate(now: t);
       expect(UuidV7.timestampOf(id).millisecondsSinceEpoch, greaterThanOrEqualTo(t.millisecondsSinceEpoch));
@@ -32,55 +40,77 @@ void main() {
   });
 
   group('Fmt', () {
-    test('المدة والحجم والعداد', () {
+    test('duration, size and countdown', () {
       expect(Fmt.duration(const Duration(seconds: 75)), '1:15');
       expect(Fmt.bytes(512), '512 B');
       expect(Fmt.bytes(2048), '2.0 KB');
       expect(Fmt.bytes(5 * 1024 * 1024), '5.0 MB');
-      expect(Fmt.countdown(const Duration(hours: 2, minutes: 3, seconds: 4)), '02:03:04');
-      expect(Fmt.countdown(const Duration(days: 3, hours: 5)), '3 يوم 5 ساعة');
+      expect(Fmt.countdown(const Duration(hours: 2, minutes: 3, seconds: 4), en), '02:03:04');
+      expect(Fmt.countdown(const Duration(days: 3, hours: 1), en), '3 days 1 hour');
+      expect(Fmt.countdown(const Duration(days: 3, hours: 5), ar), '3 يوم 5 ساعة');
     });
 
-    test('وقت قايمة الشاتات: امبارح', () {
+    test('chat list time in both languages', () {
       final now = DateTime(2026, 12, 6, 10);
-      expect(Fmt.chatListTime(DateTime(2026, 12, 5, 22), now: now), 'امبارح');
+      expect(Fmt.chatListTime(DateTime(2026, 12, 6, 9, 5), en, now: now), '9:05 AM');
+      expect(Fmt.chatListTime(DateTime(2026, 12, 5, 22), en, now: now), 'Yesterday');
+      expect(Fmt.chatListTime(DateTime(2026, 12, 5, 22), ar, now: now), 'امبارح');
+      expect(Fmt.chatListTime(DateTime(2026, 12, 3, 22), en, now: now), 'Thursday');
+      expect(Fmt.chatListTime(DateTime(2026, 11, 3), en, now: now), '3/11/2026');
+    });
+
+    test('future dates: tomorrow, this week, and a full date after that', () {
+      final now = DateTime(2026, 12, 6, 10);
+      expect(Fmt.dayAndTime(DateTime(2026, 12, 7, 9), en, now: now), 'Tomorrow 9:00 AM');
+      expect(Fmt.dayAndTime(DateTime(2026, 12, 9, 9), en, now: now), 'Wednesday 9:00 AM');
+      expect(Fmt.dayAndTime(DateTime(2027, 12, 6, 9), en, now: now), '6/12/2027 9:00 AM');
+    });
+
+    test('last seen: yesterday evening is not "today" even within 24 hours', () {
+      final now = DateTime(2026, 12, 6, 10);
+      expect(Fmt.lastSeen(DateTime(2026, 12, 6, 9, 59), en, now: now), 'Last seen 1 minute ago');
+      expect(Fmt.lastSeen(DateTime(2026, 12, 6, 8), en, now: now), 'Last seen today at 8:00 AM');
+      expect(Fmt.lastSeen(DateTime(2026, 12, 5, 22), en, now: now), 'Last seen yesterday at 10:00 PM');
     });
   });
 
   group('downsampleLevels', () {
-    test('بيصغر لعدد ثابت وبياخد أعلى قيمة', () {
+    test('reduces to a fixed count and keeps the highest value', () {
       final levels = List.generate(400, (i) => i % 10 == 0 ? 1.0 : 0.1);
       final out = downsampleLevels(levels, 40);
       expect(out.length, 40);
       expect(out.every((v) => v == 1.0), isTrue);
     });
 
-    test('لو مفيش عينات بيرجع موجة هادية', () {
+    test('no samples gives a quiet wave', () {
       expect(downsampleLevels([], 10), List.filled(10, 0.2));
     });
   });
 
   group('parseLatLng', () {
-    test('إحداثيات مباشرة', () => expect(parseLatLng('30.0444, 31.2357'), (30.0444, 31.2357)));
-    test('لينك q=', () => expect(parseLatLng('https://maps.google.com/?q=21.4225,39.8262'), (21.4225, 39.8262)));
-    test('لينك @', () {
+    test('plain coordinates', () => expect(parseLatLng('30.0444, 31.2357'), (30.0444, 31.2357)));
+    test('q= link', () => expect(parseLatLng('https://maps.google.com/?q=21.4225,39.8262'), (21.4225, 39.8262)));
+    test('@ link', () {
       expect(parseLatLng('https://www.google.com/maps/place/X/@40.4168,-3.7038,17z'), (40.4168, -3.7038));
     });
-    test('قيم برا المدى مرفوضة', () => expect(parseLatLng('120.5, 10.2'), isNull));
-    test('كلام عادي', () => expect(parseLatLng('عند البيت'), isNull));
+    test('out-of-range values are rejected', () => expect(parseLatLng('120.5, 10.2'), isNull));
+    test('plain text', () => expect(parseLatLng('near home'), isNull));
   });
 
   group('UnlockException', () {
-    test('ترجمة أخطاء السيرفر', () {
-      expect(UnlockException.fromServer('LOCKED_TIME').message, contains('ميعادها'));
+    test('server errors become clear messages in both languages', () {
+      expect(UnlockException.fromServer('LOCKED_TIME').message(en), en.unlockTooEarly);
+      expect(UnlockException.fromServer('LOCKED_TIME').message(ar), ar.unlockTooEarly);
+      expect(UnlockException.fromServer('anything else').message(en), en.unlockFailed);
       final e = UnlockException.fromServer('LOCKED_DISTANCE:350');
       expect(e.remainingMeters, 350);
-      expect(e.message, contains('350'));
+      expect(e.message(en), contains('350'));
+      expect(e.message(ar), contains('350'));
     });
   });
 
   group('Models', () {
-    test('ChatMessage من صف الداتابيز وللصف', () {
+    test('ChatMessage from a database row and back', () {
       final m = ChatMessage.fromRow({
         'id': 'id1',
         'conversation_id': 'c1',
@@ -94,10 +124,11 @@ void main() {
       expect(m.kind, MessageKind.timeCapsule);
       expect(m.kind.isLocked, isTrue);
       expect(m.toRow()['kind'], 'time_capsule');
-      expect(m.preview(), contains('كبسولة'));
+      expect(m.preview(en), '⏳ Time capsule');
+      expect(m.preview(ar), contains('كبسولة'));
     });
 
-    test('ChatService.unwrapBroadcast بيوحد شكل الأحداث', () {
+    test('ChatService.unwrapBroadcast gives every event the same shape', () {
       expect(
           ChatService.unwrapBroadcast({
             'event': 'x',

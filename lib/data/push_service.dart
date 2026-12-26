@@ -45,6 +45,18 @@ class PushService {
     await _client.from('chat_profiles').update({'fcm_token': token}).eq('id', uid);
   }
 
+  /// Tell the server which language to write this user's notifications in
+  Future<void> saveLanguage(String code) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      await _client.from('chat_profiles').update({'language': code}).eq('id', uid);
+    } catch (e) {
+      // Offline => it is sent again the next time the app opens
+      debugPrint('Language not saved on the server: $e');
+    }
+  }
+
   /// On sign-out: clear the token so notifications stop reaching this phone
   Future<void> clearToken() async {
     final uid = _client.auth.currentUser?.id;

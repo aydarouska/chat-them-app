@@ -9,6 +9,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme.dart';
 import '../../../data/media_service.dart';
 import '../../../data/models.dart';
+import '../../../l10n/app_strings.dart';
 import '../../exclusive/locked_bubble.dart';
 import '../chat_controller.dart';
 import 'voice_player.dart';
@@ -38,7 +39,7 @@ class MessageBubble extends StatelessWidget {
     final reply = controller.byId(message.replyTo);
 
     return Align(
-      // In the Arabic UI: my messages on the left (end) and other people's on the right (start), like WhatsApp
+      // My messages at the end (right in English, left in Arabic) and other people's at the start, like WhatsApp
       alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
       child: ConstrainedBox(
         // The bubble never exceeds 78% of the screen width, for comfortable reading
@@ -75,7 +76,8 @@ class MessageBubble extends StatelessWidget {
                     _Content(message: message, controller: controller, mine: mine),
                     const SizedBox(height: 2),
                     Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(Fmt.time(message.createdAt), style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
+                      Text(Fmt.time(message.createdAt, context.s),
+                          style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
                       if (mine) ...[
                         const SizedBox(width: 4),
                         StatusTicks(status: controller.statusOf(message)),
@@ -146,7 +148,8 @@ class _ReplyPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final name = reply.senderId == controller.myId ? 'إنت' : (controller.chat.profiles[reply.senderId]?.name ?? '');
+    final name =
+        reply.senderId == controller.myId ? context.s.you : (controller.chat.profiles[reply.senderId]?.name ?? '');
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.all(8),
@@ -157,7 +160,8 @@ class _ReplyPreview extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(name, style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600, fontSize: 12)),
-        Text(reply.preview(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+        Text(reply.preview(context.s),
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
       ]),
     );
   }
@@ -174,12 +178,12 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (message.isDeleted) {
-      return Text('🚫 الرسالة دي اتحذفت',
+      return Text(context.s.messageDeleted,
           style: TextStyle(fontStyle: FontStyle.italic, color: scheme.onSurfaceVariant));
     }
     if (message.kind.isLocked) return LockedBubble(message: message, controller: controller, mine: mine);
     if (message.payload == null) {
-      return Text('🔒 مش قادرين نفك الرسالة دي على الجهاز ده',
+      return Text(context.s.cannotDecrypt,
           style: TextStyle(fontStyle: FontStyle.italic, color: scheme.onSurfaceVariant));
     }
 
@@ -264,14 +268,14 @@ class _FileContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final name = message.payload?['name'] as String? ?? 'ملف';
+    final name = message.payload?['name'] as String? ?? context.s.file;
     final size = (message.mediaMeta['size'] as num?)?.toInt() ?? 0;
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: () async {
         final file = await ref.read(mediaServiceProvider).fileFor(message);
         if (file != null && context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('اتحفظ في: ${file.path}')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.s.savedTo(file.path))));
         }
       },
       child: Padding(
@@ -308,18 +312,18 @@ class _NoteContent extends StatelessWidget {
         Icon(Icons.edit_note_rounded, color: scheme.primary),
         const SizedBox(width: 6),
         Flexible(
-          child: Text(message.payload?['title'] as String? ?? 'ورقة مشتركة',
+          child: Text(message.payload?['title'] as String? ?? context.s.sharedNote,
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
         ),
       ]),
       const SizedBox(height: 4),
-      Text('ورقة لايف — كله يكتب فيها في نفس اللحظة', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+      Text(context.s.noteExplain, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
       const SizedBox(height: 6),
       FilledButton.tonalIcon(
         style: FilledButton.styleFrom(minimumSize: const Size(0, 36)),
         onPressed: message.isLocal ? null : () => context.push('/chat/$conversationId/note/${message.id}'),
         icon: const Icon(Icons.open_in_new_rounded, size: 18),
-        label: const Text('افتح الورقة'),
+        label: Text(context.s.openNote),
       ),
     ]);
   }

@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../core/language_switch.dart';
+import '../../l10n/app_strings.dart';
 
 /// Sign-in and sign-up screen (email + password)
 class AuthScreen extends ConsumerStatefulWidget {
@@ -42,7 +44,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         final available =
             await ref.read(supabaseProvider).rpc('chat_username_available', params: {'p_username': username}) as bool;
         if (!available) {
-          _snack('اسم المستخدم ده محجوز، جرب اسم تاني');
+          _snack((s) => s.usernameTaken);
           return;
         }
         final res = await auth.signUp(
@@ -52,16 +54,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           data: {'username': username, 'display_name': _name.text.trim()},
         );
         if (res.session == null) {
-          _snack('بعتنالك إيميل تأكيد — أكّد وبعدين ادخل 📩');
+          _snack((s) => s.confirmationSent);
           setState(() => _signUp = false);
         }
       } else {
         await auth.signInWithPassword(email: _email.text.trim(), password: _password.text);
       }
     } on AuthException catch (e) {
-      _snack(_translate(e.message));
+      _snack((s) => _translate(e.message, s));
     } catch (e) {
-      _snack('حصلت مشكلة: $e');
+      _snack((s) => s.somethingWentWrong(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -79,17 +81,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     await _submit();
   }
 
-  /// Translate the most common error messages to Egyptian Arabic
-  String _translate(String m) {
-    if (m.contains('Invalid login')) return 'الإيميل أو الباسورد غلط';
-    if (m.contains('already registered')) return 'الإيميل ده عنده حساب بالفعل';
-    if (m.contains('Email not confirmed')) return 'أكّد الإيميل الأول';
+  /// Turn the most common server errors into a clear message in the app's language
+  String _translate(String m, AppStrings s) {
+    if (m.contains('Invalid login')) return s.wrongCredentials;
+    if (m.contains('already registered')) return s.alreadyRegistered;
+    if (m.contains('Email not confirmed')) return s.emailNotConfirmed;
     return m;
   }
 
-  void _snack(String m) {
+  /// Short message at the bottom of the screen; [text] picks it from the current language's texts
+  void _snack(String Function(AppStrings s) text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text(context.s))));
   }
 
   @override
@@ -107,6 +110,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const Center(child: LanguageSwitch()),
+                    const SizedBox(height: 24),
                     Container(
                       width: 84,
                       height: 84,
@@ -123,25 +128,26 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Text('شات لحظي متشفر من طرف لطرف 🔒',
+                    Text(context.s.tagline,
                         textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
                     const SizedBox(height: 32),
                     if (_signUp) ...[
                       TextFormField(
                         controller: _name,
-                        decoration: const InputDecoration(labelText: 'اسمك', prefixIcon: Icon(Icons.person_outline)),
-                        validator: (v) => (v ?? '').trim().isEmpty ? 'اكتب اسمك' : null,
+                        decoration: InputDecoration(
+                            labelText: context.s.yourName, prefixIcon: const Icon(Icons.person_outline)),
+                        validator: (v) => (v ?? '').trim().isEmpty ? context.s.enterYourName : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _username,
                         textDirection: TextDirection.ltr,
-                        decoration: const InputDecoration(
-                            labelText: 'اسم المستخدم (إنجليزي)', prefixIcon: Icon(Icons.alternate_email)),
+                        decoration: InputDecoration(
+                            labelText: context.s.usernameLabel, prefixIcon: const Icon(Icons.alternate_email)),
                         // Same rule as the database: lowercase letters, digits and _, 3 to 24 characters
                         validator: (v) => RegExp(r'^[a-z0-9_]{3,24}$').hasMatch((v ?? '').trim().toLowerCase())
                             ? null
-                            : 'من 3 لـ 24 حرف: إنجليزي صغير وأرقام و _',
+                            : context.s.usernameRule,
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -149,8 +155,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
                       textDirection: TextDirection.ltr,
-                      decoration: const InputDecoration(labelText: 'الإيميل', prefixIcon: Icon(Icons.mail_outline)),
-                      validator: (v) => (v ?? '').contains('@') ? null : 'إيميل مش صحيح',
+                      decoration:
+                          InputDecoration(labelText: context.s.email, prefixIcon: const Icon(Icons.mail_outline)),
+                      validator: (v) => (v ?? '').contains('@') ? null : context.s.invalidEmail,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -158,14 +165,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       obscureText: _obscure,
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
-                        labelText: 'الباسورد',
+                        labelText: context.s.password,
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
                           onPressed: () => setState(() => _obscure = !_obscure),
                         ),
                       ),
-                      validator: (v) => (v ?? '').length >= 8 ? null : '8 حروف على الأقل',
+                      validator: (v) => (v ?? '').length >= 8 ? null : context.s.passwordRule,
                       onFieldSubmitted: (_) => _submit(),
                     ),
                     const SizedBox(height: 24),
@@ -173,24 +180,23 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       onPressed: _busy ? null : _submit,
                       child: _busy
                           ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Text(_signUp ? 'اعمل حساب' : 'ادخل'),
+                          : Text(_signUp ? context.s.createAccount : context.s.signIn),
                     ),
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: _busy ? null : () => setState(() => _signUp = !_signUp),
-                      child: Text(_signUp ? 'عندك حساب؟ ادخل' : 'جديد هنا؟ اعمل حساب'),
+                      child: Text(_signUp ? context.s.haveAccount : context.s.noAccount),
                     ),
                     const SizedBox(height: 8),
                     const Divider(),
-                    Text('أو جرّب على طول بحساب تجريبي (افتح حساب في جهاز والتاني في جهاز تاني واتكلموا)',
-                        textAlign: TextAlign.center, style: TextStyle(color: scheme.outline)),
+                    Text(context.s.demoHint, textAlign: TextAlign.center, style: TextStyle(color: scheme.outline)),
                     const SizedBox(height: 8),
                     Row(children: [
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: _busy ? null : () => _demoLogin(second: false),
                           icon: const Icon(Icons.person),
-                          label: const Text('جرّب كـ أحمد'),
+                          label: Text(context.s.tryAsAhmed),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -198,7 +204,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         child: OutlinedButton.icon(
                           onPressed: _busy ? null : () => _demoLogin(second: true),
                           icon: const Icon(Icons.person_outline),
-                          label: const Text('جرّب كـ سارة'),
+                          label: Text(context.s.tryAsSara),
                         ),
                       ),
                     ]),

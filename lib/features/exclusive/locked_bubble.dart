@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../core/formatters.dart';
 import '../../data/chat_service.dart';
 import '../../data/models.dart';
+import '../../l10n/app_strings.dart';
 import '../chat/chat_controller.dart';
 
 /// =====================================================================
@@ -49,17 +50,18 @@ class _LockedBubbleState extends State<LockedBubble> {
   }
 
   Future<void> _unlock() async {
+    final s = context.s;
     setState(() => _busy = true);
     try {
       if (isGeo) {
-        final pos = await _currentPosition();
+        final pos = await _currentPosition(s);
         await widget.controller.unlock(m, lat: pos.latitude, lng: pos.longitude);
       } else {
         await widget.controller.unlock(m);
       }
       _ticker?.cancel();
     } on UnlockException catch (e) {
-      _snack(e.message);
+      _snack(e.message(s));
     } catch (e) {
       _snack(e.toString());
     } finally {
@@ -67,12 +69,12 @@ class _LockedBubbleState extends State<LockedBubble> {
     }
   }
 
-  Future<Position> _currentPosition() async {
-    if (!await Geolocator.isLocationServiceEnabled()) throw 'شغّل الـ GPS الأول';
+  Future<Position> _currentPosition(AppStrings s) async {
+    if (!await Geolocator.isLocationServiceEnabled()) throw s.turnOnGps;
     var perm = await Geolocator.checkPermission();
     if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
     if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-      throw 'محتاجين إذن الموقع علشان نفتح الرسالة';
+      throw s.locationNeeded;
     }
     return Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
   }
@@ -93,8 +95,8 @@ class _LockedBubbleState extends State<LockedBubble> {
       Flexible(
         child: Text(
           isGeo
-              ? 'رسالة بمكان${label != null ? ': $label' : ''} (${radius ?? '?'} م)'
-              : 'كبسولة زمنية — ${unlockAt == null ? '' : Fmt.chatListTime(unlockAt!)} ${unlockAt == null ? '' : Fmt.time(unlockAt!)}',
+              ? '${context.s.geoMessage}${label != null ? ': $label' : ''} (${context.s.metersShort(radius ?? '?')})'
+              : '${context.s.timeCapsule} — ${unlockAt == null ? '' : Fmt.dayAndTime(unlockAt!, context.s)}',
           style: TextStyle(fontWeight: FontWeight.w700, color: scheme.primary),
         ),
       ),
@@ -109,7 +111,7 @@ class _LockedBubbleState extends State<LockedBubble> {
         if (widget.mine)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(isGeo ? 'هتتفتح عنده لما يوصل المكان' : 'هتتفتح عنده في الميعاد',
+            child: Text(isGeo ? context.s.opensThereForThem : context.s.opensInTimeForThem,
                 style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
           ),
       ]);
@@ -133,8 +135,10 @@ class _LockedBubbleState extends State<LockedBubble> {
           const SizedBox(width: 8),
           Text(
             isGeo
-                ? 'هتتفتح لما توصل المكان'
-                : (timeReached ? 'جه ميعادها! 🎉' : 'فاضل ${Fmt.countdown(remaining ?? Duration.zero)}'),
+                ? context.s.opensWhenYouArrive
+                : (timeReached
+                    ? context.s.timeReached
+                    : context.s.timeLeft(Fmt.countdown(remaining ?? Duration.zero, context.s))),
             style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
           ),
         ]),
@@ -147,7 +151,7 @@ class _LockedBubbleState extends State<LockedBubble> {
           icon: _busy
               ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
               : Icon(isGeo ? Icons.my_location_rounded : Icons.lock_open_rounded, size: 18),
-          label: Text(isGeo ? 'أنا وصلت — افتحها' : 'افتحها'),
+          label: Text(isGeo ? context.s.iArrived : context.s.open),
         ),
       ],
     ]);

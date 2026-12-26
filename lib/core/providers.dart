@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,6 +9,7 @@ import '../data/local_store.dart';
 import '../data/media_service.dart';
 import '../data/online_service.dart';
 import '../data/push_service.dart';
+import '../l10n/app_strings.dart';
 
 /// =====================================================================
 /// Providers (Riverpod) — each service is created once and shared across the app
@@ -54,15 +55,25 @@ final sessionReadyProvider = FutureProvider.family<void, String>((ref, userId) a
   await online.start(announce: me.showLastSeen);
 });
 
-/// The user's local settings (tone check...), kept in secure storage
+/// The user's local settings (language, tone check...), kept in secure storage
 class SettingsController extends ChangeNotifier {
   static const _storage = FlutterSecureStorage();
   static const _toneKey = 'chat_them_tone_check';
+  static const _languageKey = 'chat_them_language';
 
   bool toneCheck = true;
 
+  /// The app's language: English until the user picks another one
+  Locale locale = Locale(AppStrings.fallback.localeName);
+
   Future<void> load() async {
-    toneCheck = (await _storage.read(key: _toneKey)) != 'off';
+    try {
+      toneCheck = (await _storage.read(key: _toneKey)) != 'off';
+      locale = Locale(AppStrings.forCode(await _storage.read(key: _languageKey)).localeName);
+    } catch (e) {
+      // Storage problem => start with the defaults instead of not opening at all
+      debugPrint('Settings not loaded: $e');
+    }
     notifyListeners();
   }
 
@@ -71,6 +82,14 @@ class SettingsController extends ChangeNotifier {
     await _storage.write(key: _toneKey, value: v ? 'on' : 'off');
     notifyListeners();
   }
+
+  Future<void> setLanguage(String code) async {
+    locale = Locale(AppStrings.forCode(code).localeName);
+    // Switch the screen first, then save, so the change feels instant
+    notifyListeners();
+    await _storage.write(key: _languageKey, value: locale.languageCode);
+  }
 }
 
+/// Overridden in main with a controller that has already loaded
 final settingsProvider = ChangeNotifierProvider<SettingsController>((ref) => SettingsController()..load());

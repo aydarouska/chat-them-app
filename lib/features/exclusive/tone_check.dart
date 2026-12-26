@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../l10n/app_strings.dart';
+
 /// =====================================================================
 /// 🤖 Tone check before sending
 /// Before the message is encrypted and sent, we ask an Edge Function (tone-check):
@@ -37,10 +39,9 @@ Future<String?> toneGate(BuildContext context, SupabaseClient client, String tex
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('🤔 استنى ثانية', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(context.s.waitASecond, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            Text('الرسالة دي ممكن تتفهم أقسى من اللي تقصده.\n${result!['reason'] ?? ''}',
-                style: TextStyle(color: scheme.onSurfaceVariant)),
+            Text(context.s.toneWarning(result!['reason'] ?? ''), style: TextStyle(color: scheme.onSurfaceVariant)),
             if (suggestion != null && suggestion.isNotEmpty) ...[
               const SizedBox(height: 14),
               Container(
@@ -50,21 +51,21 @@ Future<String?> toneGate(BuildContext context, SupabaseClient client, String tex
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('صياغة أهدى:', style: TextStyle(fontWeight: FontWeight.w700, color: scheme.secondary)),
+                  Text(context.s.calmerWording, style: TextStyle(fontWeight: FontWeight.w700, color: scheme.secondary)),
                   const SizedBox(height: 4),
                   Text(suggestion, style: const TextStyle(fontSize: 15)),
                 ]),
               ),
               const SizedBox(height: 12),
-              FilledButton(onPressed: () => Navigator.pop(ctx, suggestion), child: const Text('ابعت الصياغة الأهدى')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, suggestion), child: Text(context.s.sendCalmer)),
             ],
             const SizedBox(height: 8),
             OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
               onPressed: () => Navigator.pop(ctx, text),
-              child: const Text('ابعتها زي ما هي'),
+              child: Text(context.s.sendAsIs),
             ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('هعدّلها بنفسي')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.s.editMyself)),
           ]),
         ),
       );

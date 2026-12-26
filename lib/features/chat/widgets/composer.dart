@@ -9,6 +9,7 @@ import 'package:record/record.dart';
 
 import '../../../core/formatters.dart';
 import '../../../data/models.dart';
+import '../../../l10n/app_strings.dart';
 
 /// Reduce the audio samples to a fixed number of bars (40) so the waveform looks good
 /// Take the highest value in each group (not the average) so speech stands out clearly
@@ -99,7 +100,7 @@ class _ComposerState extends State<Composer> {
   Future<void> _startRecording() async {
     if (!await _recorder.hasPermission()) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('محتاجين إذن المايك')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.s.microphoneNeeded)));
       }
       return;
     }
@@ -157,9 +158,9 @@ class _ComposerState extends State<Composer> {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('رد على ${widget.replyName ?? ''}',
+                  Text(context.s.replyTo(widget.replyName ?? ''),
                       style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600)),
-                  Text(widget.replyTo!.preview(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(widget.replyTo!.preview(context.s), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ]),
               ),
               IconButton(onPressed: widget.onCancelReply, icon: const Icon(Icons.close_rounded)),
@@ -170,7 +171,7 @@ class _ComposerState extends State<Composer> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             if (_recording) ...[
               IconButton(
-                tooltip: 'إلغاء',
+                tooltip: context.s.cancel,
                 onPressed: () => _stopRecording(send: false),
                 icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
               ),
@@ -207,29 +208,35 @@ class _ComposerState extends State<Composer> {
               ),
             ] else ...[
               PopupMenuButton<AttachAction>(
-                tooltip: 'مرفقات',
+                tooltip: context.s.attachments,
                 icon: const Icon(Icons.add_circle_outline_rounded),
                 onSelected: widget.onAttach,
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem(
                       value: AttachAction.image,
-                      child: ListTile(leading: Icon(Icons.image_outlined), title: Text('صورة'))),
+                      child: ListTile(leading: const Icon(Icons.image_outlined), title: Text(context.s.photo))),
                   PopupMenuItem(
                       value: AttachAction.camera,
-                      child: ListTile(leading: Icon(Icons.photo_camera_outlined), title: Text('كاميرا'))),
+                      child: ListTile(leading: const Icon(Icons.photo_camera_outlined), title: Text(context.s.camera))),
                   PopupMenuItem(
                       value: AttachAction.file,
-                      child: ListTile(leading: Icon(Icons.attach_file_rounded), title: Text('ملف'))),
-                  PopupMenuDivider(),
+                      child: ListTile(leading: const Icon(Icons.attach_file_rounded), title: Text(context.s.file))),
+                  const PopupMenuDivider(),
                   PopupMenuItem(
                       value: AttachAction.geo,
-                      child: ListTile(leading: Text('📍', style: TextStyle(fontSize: 20)), title: Text('رسالة بمكان'))),
+                      child: ListTile(
+                          leading: const Text('📍', style: TextStyle(fontSize: 20)),
+                          title: Text(context.s.geoMessage))),
                   PopupMenuItem(
                       value: AttachAction.capsule,
-                      child: ListTile(leading: Text('⏳', style: TextStyle(fontSize: 20)), title: Text('كبسولة زمنية'))),
+                      child: ListTile(
+                          leading: const Text('⏳', style: TextStyle(fontSize: 20)),
+                          title: Text(context.s.timeCapsule))),
                   PopupMenuItem(
                       value: AttachAction.note,
-                      child: ListTile(leading: Text('✍️', style: TextStyle(fontSize: 20)), title: Text('ورقة مشتركة'))),
+                      child: ListTile(
+                          leading: const Text('✍️', style: TextStyle(fontSize: 20)),
+                          title: Text(context.s.sharedNote))),
                 ],
               ),
               Expanded(
@@ -242,7 +249,7 @@ class _ComposerState extends State<Composer> {
                     setState(() {});
                     widget.onChanged(v);
                   },
-                  decoration: const InputDecoration(hintText: 'اكتب رسالة'),
+                  decoration: InputDecoration(hintText: context.s.writeMessage),
                 ),
               ),
             ],

@@ -6,6 +6,7 @@ import '../../core/formatters.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
+import '../../l10n/app_strings.dart';
 import 'chat_list_controller.dart';
 
 /// Home screen: the chat list
@@ -23,15 +24,15 @@ class HomeScreen extends ConsumerWidget {
         title: const Text('Chat Them', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
-            tooltip: 'ارد بعدين',
+            tooltip: context.s.replyLater,
             icon: const Icon(Icons.alarm_rounded),
             onPressed: () => context.push('/reply-later'),
           ),
           PopupMenuButton<String>(
             onSelected: (v) => context.push(v),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: '/new-group', child: Text('جروب جديد')),
-              PopupMenuItem(value: '/settings', child: Text('الإعدادات')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: '/new-group', child: Text(context.s.newGroup)),
+              PopupMenuItem(value: '/settings', child: Text(context.s.settings)),
             ],
           ),
         ],
@@ -41,7 +42,7 @@ class HomeScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: TextField(
               onChanged: list.setQuery,
-              decoration: const InputDecoration(hintText: 'دوّر في الشاتات', prefixIcon: Icon(Icons.search)),
+              decoration: InputDecoration(hintText: context.s.searchChats, prefixIcon: const Icon(Icons.search)),
             ),
           ),
         ),
@@ -53,17 +54,17 @@ class HomeScreen extends ConsumerWidget {
           if (list.error != null && list.items.isEmpty) {
             return ListView(children: [
               const SizedBox(height: 120),
-              EmptyState(icon: Icons.wifi_off_rounded, title: 'مش قادرين نجيب الشاتات', subtitle: list.error),
+              EmptyState(icon: Icons.wifi_off_rounded, title: context.s.cannotLoadChats, subtitle: list.error),
             ]);
           }
-          final items = list.visible;
+          final items = list.visible(context.s);
           if (items.isEmpty) {
-            return ListView(children: const [
-              SizedBox(height: 120),
+            return ListView(children: [
+              const SizedBox(height: 120),
               EmptyState(
                 icon: Icons.chat_bubble_outline_rounded,
-                title: 'لسه مفيش شاتات',
-                subtitle: 'دوس على الزرار تحت وابدأ أول محادثة',
+                title: context.s.noChatsYet,
+                subtitle: context.s.noChatsHint,
               ),
             ]);
           }
@@ -81,7 +82,7 @@ class HomeScreen extends ConsumerWidget {
         }),
       ),
       floatingActionButton: FloatingActionButton(
-        tooltip: 'شات جديد',
+        tooltip: context.s.newChat,
         onPressed: () => context.push('/new-chat'),
         child: const Icon(Icons.edit_rounded),
       ),
@@ -109,7 +110,7 @@ class _ConversationTile extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: Avatar(
-        name: c.displayTitle(myId),
+        name: c.displayTitle(myId, context.s),
         url: c.isGroup ? c.avatarUrl : other?.avatarUrl,
         isGroup: c.isGroup,
         online: online,
@@ -117,11 +118,11 @@ class _ConversationTile extends StatelessWidget {
       ),
       title: Row(children: [
         Expanded(
-          child: Text(c.displayTitle(myId),
+          child: Text(c.displayTitle(myId, context.s),
               maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
         if (c.lastMessageAt != null)
-          Text(Fmt.chatListTime(c.lastMessageAt!),
+          Text(Fmt.chatListTime(c.lastMessageAt!, context.s),
               style: TextStyle(fontSize: 12, color: c.unread > 0 ? scheme.secondary : scheme.onSurfaceVariant)),
       ]),
       subtitle: Row(children: [
@@ -129,7 +130,7 @@ class _ConversationTile extends StatelessWidget {
         if (mine) const SizedBox(width: 4),
         Expanded(
           child: Text(
-            last == null ? 'ابدأ المحادثة 👋' : '$senderPrefix${last.preview()}',
+            last == null ? context.s.startChatting : '$senderPrefix${last.preview(context.s)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

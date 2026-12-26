@@ -34,11 +34,11 @@ class LocalStore {
       CREATE TABLE messages (
         id TEXT PRIMARY KEY,
         conversation_id TEXT NOT NULL,
-        owner_id TEXT NOT NULL,          -- صاحب الكاش (لو أكتر من حساب على نفس الموبايل)
+        owner_id TEXT NOT NULL,          -- cache owner (if one phone has several accounts)
         created_at TEXT NOT NULL,
-        row_json TEXT NOT NULL,           -- الصف زي ما جه من السيرفر
-        payload_json TEXT,                -- المحتوى بعد فك التشفير
-        content_key TEXT                  -- مفتاح المحتوى (Base64) للميديا والورقة المشتركة
+        row_json TEXT NOT NULL,           -- the row exactly as the server sent it
+        payload_json TEXT,                -- the decrypted content
+        content_key TEXT                  -- content key (Base64) for media and shared notes
       )''');
     // Index that makes fetching a conversation's messages in time order fast
     await db.execute('CREATE INDEX idx_msg_conv ON messages(owner_id, conversation_id, created_at)');
@@ -47,7 +47,7 @@ class LocalStore {
         id TEXT PRIMARY KEY,
         owner_id TEXT NOT NULL,
         conversation_id TEXT NOT NULL,
-        rpc TEXT,                         -- لو الرسالة بتتبعت بدالة (مقفولة) بدل insert عادي
+        rpc TEXT,                         -- set when the message is sent by a function (locked) instead of a plain insert
         row_json TEXT NOT NULL,
         payload_json TEXT,
         content_key TEXT,

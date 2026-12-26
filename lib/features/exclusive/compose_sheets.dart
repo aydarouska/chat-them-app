@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/formatters.dart';
+import '../../l10n/app_strings.dart';
 
 /// =====================================================================
 /// Small screens (bottom sheets) for creating the exclusive messages
@@ -68,7 +69,7 @@ class _GeoLockSheetState extends State<_GeoLockSheet> {
         _place.text = '${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}';
       });
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('مش قادرين نجيب موقعك: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.s.cannotGetLocation(e))));
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -80,27 +81,27 @@ class _GeoLockSheetState extends State<_GeoLockSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('📍 رسالة بمكان', style: Theme.of(context).textTheme.titleLarge),
+        Text('📍 ${context.s.geoMessage}', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
-        const Text('الرسالة هتوصل مقفولة، وماتتفتحش غير لما يوصل المكان ده.'),
+        Text(context.s.geoExplain),
         const SizedBox(height: 16),
         TextField(
           controller: _text,
           maxLines: 3,
           minLines: 2,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(hintText: 'الرسالة'),
+          decoration: InputDecoration(hintText: context.s.message),
         ),
         const SizedBox(height: 10),
-        TextField(controller: _label, decoration: const InputDecoration(hintText: 'اسم المكان (مثلًا: الشغل)')),
+        TextField(controller: _label, decoration: InputDecoration(hintText: context.s.placeName)),
         const SizedBox(height: 10),
         TextField(
           controller: _place,
           onChanged: (v) => setState(() => _point = parseLatLng(v)),
           decoration: InputDecoration(
-            hintText: 'الصق لينك جوجل ماب أو الإحداثيات',
+            hintText: context.s.pasteLocation,
             suffixIcon: IconButton(
-              tooltip: 'موقعي الحالي',
+              tooltip: context.s.myLocation,
               onPressed: _locating ? null : _useMyLocation,
               icon: _locating
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -109,18 +110,18 @@ class _GeoLockSheetState extends State<_GeoLockSheet> {
           ),
         ),
         if (_place.text.isNotEmpty && _point == null)
-          const Padding(
-            padding: EdgeInsets.only(top: 4),
-            child: Text('مش لاقيين إحداثيات في اللي كتبته', style: TextStyle(color: Colors.redAccent)),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(context.s.noCoordinates, style: const TextStyle(color: Colors.redAccent)),
           ),
         const SizedBox(height: 12),
-        Text('المسافة المسموحة: ${_radius.round()} متر'),
+        Text(context.s.allowedDistance(_radius.round())),
         Slider(
           value: _radius,
           min: 50,
           max: 1000,
           divisions: 19, // One step every 50 meters: (1000 - 50) / 50 = 19
-          label: '${_radius.round()} م',
+          label: context.s.metersShort(_radius.round()),
           onChanged: (v) => setState(() => _radius = v),
         ),
         const SizedBox(height: 8),
@@ -132,7 +133,7 @@ class _GeoLockSheetState extends State<_GeoLockSheet> {
                   )
               : null,
           icon: const Icon(Icons.lock_rounded),
-          label: const Text('ابعتها مقفولة'),
+          label: Text(context.s.sendLocked),
         ),
       ]),
     );
@@ -188,25 +189,25 @@ class _CapsuleSheetState extends State<_CapsuleSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('⏳ كبسولة زمنية', style: Theme.of(context).textTheme.titleLarge),
+        Text('⏳ ${context.s.timeCapsule}', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
-        const Text('هتوصل دلوقتي وتبان مقفولة بعدّاد، وماتتفتحش قبل ميعادها — حتى لو غيّر ساعة موبايله.'),
+        Text(context.s.capsuleExplain),
         const SizedBox(height: 16),
         TextField(
           controller: _text,
           maxLines: 4,
           minLines: 2,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(hintText: 'اكتب رسالة للمستقبل...'),
+          decoration: InputDecoration(hintText: context.s.messageToFuture),
         ),
         const SizedBox(height: 12),
         // Quick choices
         Wrap(spacing: 8, children: [
           for (final (label, dur) in [
-            ('بعد ساعة', const Duration(hours: 1)),
-            ('بكرة', const Duration(days: 1)),
-            ('بعد أسبوع', const Duration(days: 7)),
-            ('بعد سنة', const Duration(days: 365)),
+            (context.s.inOneHour, const Duration(hours: 1)),
+            (context.s.tomorrow, const Duration(days: 1)),
+            (context.s.inOneWeek, const Duration(days: 7)),
+            (context.s.inOneYear, const Duration(days: 365)),
           ])
             ActionChip(label: Text(label), onPressed: () => setState(() => _at = DateTime.now().add(dur))),
         ]),
@@ -214,14 +215,14 @@ class _CapsuleSheetState extends State<_CapsuleSheet> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.event_rounded),
-          title: Text('${Fmt.chatListTime(_at)} — ${Fmt.time(_at)}'),
-          trailing: TextButton(onPressed: _pick, child: const Text('غيّر')),
+          title: Text(Fmt.dayAndTime(_at, context.s)),
+          trailing: TextButton(onPressed: _pick, child: Text(context.s.change)),
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
           onPressed: valid ? () => Navigator.pop(context, CapsuleDraft(_text.text.trim(), _at)) : null,
           icon: const Icon(Icons.hourglass_top_rounded),
-          label: const Text('اقفلها وابعتها'),
+          label: Text(context.s.lockAndSend),
         ),
       ]),
     );
@@ -235,18 +236,18 @@ Future<String?> showNewNoteDialog(BuildContext context) {
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('✍️ ورقة مشتركة'),
+      title: Text('✍️ ${context.s.sharedNote}'),
       content: TextField(
         controller: c,
         autofocus: true,
-        decoration: const InputDecoration(hintText: 'العنوان (مثلًا: طلبات البيت)'),
+        decoration: InputDecoration(hintText: context.s.noteTitleHint),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.s.cancel)),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(80, 40)),
-          onPressed: () => Navigator.pop(ctx, c.text.trim().isEmpty ? 'ورقة مشتركة' : c.text.trim()),
-          child: const Text('اعملها'),
+          onPressed: () => Navigator.pop(ctx, c.text.trim().isEmpty ? context.s.sharedNote : c.text.trim()),
+          child: Text(context.s.create),
         ),
       ],
     ),
@@ -260,25 +261,25 @@ Future<DateTime?> showReplyLaterPicker(BuildContext context) async {
   final tonight = DateTime(now.year, now.month, now.day, 21);
   final tomorrowMorning = DateTime(now.year, now.month, now.day + 1, 9);
   final options = <(String, DateTime)>[
-    ('بعد ساعة', now.add(const Duration(hours: 1))),
-    if (tonight.isAfter(now)) ('الليلة 9:00', tonight),
-    ('بكرة الصبح 9:00', tomorrowMorning),
-    ('بعد 3 أيام', now.add(const Duration(days: 3))),
+    (context.s.inOneHour, now.add(const Duration(hours: 1))),
+    if (tonight.isAfter(now)) (context.s.tonightAt9, tonight),
+    (context.s.tomorrowAt9, tomorrowMorning),
+    (context.s.inThreeDays, now.add(const Duration(days: 3))),
   ];
   return showModalBottomSheet<DateTime>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text('⏰ فكّرني أرد إمتى؟', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(context.s.remindMeWhen, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         ),
         for (final (label, at) in options)
           ListTile(
             leading: const Icon(Icons.schedule_rounded),
             title: Text(label),
-            subtitle: Text('${Fmt.chatListTime(at)} ${Fmt.time(at)}'),
+            subtitle: Text(Fmt.dayAndTime(at, context.s)),
             onTap: () => Navigator.pop(ctx, at),
           ),
       ]),

@@ -7,12 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/formatters.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
+import '../../l10n/app_strings.dart';
 import '../exclusive/compose_sheets.dart';
 import '../exclusive/tone_check.dart';
 import 'chat_controller.dart';
@@ -57,7 +57,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     c.setVisible(state == AppLifecycleState.resumed);
   }
 
-  void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  /// Short message at the bottom of the screen; [text] picks it from the current language's texts
+  void _snack(String Function(AppStrings s) text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text(context.s))));
+  }
 
   // ------------------------------- Sending -------------------------------
 
@@ -102,7 +106,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           final f = files.first;
           final bytes = await f.xFile.readAsBytes();
           // 50 MB = the same limit as the bucket on the server
-          if (bytes.length > 50 * 1024 * 1024) return _snack('الملف أكبر من 50 ميجا');
+          if (bytes.length > 50 * 1024 * 1024) return _snack((s) => s.fileTooLarge);
           await c.sendFile(bytes, name: f.name);
         case AttachAction.geo:
           final d = await showGeoLockSheet(context);
@@ -119,7 +123,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       }
       _jumpToBottom();
     } catch (e) {
-      _snack('حصلت مشكلة: $e');
+      _snack((s) => s.somethingWentWrong(e));
     }
   }
 
@@ -151,34 +155,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           if (m.failed)
             ListTile(
               leading: const Icon(Icons.refresh_rounded),
-              title: const Text('إعادة الإرسال'),
+              title: Text(context.s.resend),
               onTap: () => Navigator.pop(ctx, 'retry'),
             ),
           ListTile(
               leading: const Icon(Icons.reply_rounded),
-              title: const Text('رد'),
+              title: Text(context.s.reply),
               onTap: () => Navigator.pop(ctx, 'reply')),
           if (m.text != null)
             ListTile(
                 leading: const Icon(Icons.copy_rounded),
-                title: const Text('نسخ'),
+                title: Text(context.s.copy),
                 onTap: () => Navigator.pop(ctx, 'copy')),
           if (!mine)
             ListTile(
               leading: const Icon(Icons.alarm_add_rounded),
-              title: const Text('ارد بعدين'),
+              title: Text(context.s.replyLater),
               onTap: () => Navigator.pop(ctx, 'later'),
             ),
           if (mine && c.isGroup)
             ListTile(
               leading: const Icon(Icons.info_outline_rounded),
-              title: const Text('مين قرا؟'),
+              title: Text(context.s.whoRead),
               onTap: () => Navigator.pop(ctx, 'receipts'),
             ),
           if (mine && !m.isLocal)
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-              title: const Text('امسح عند الكل', style: TextStyle(color: Colors.redAccent)),
+              title: Text(context.s.deleteForEveryone, style: const TextStyle(color: Colors.redAccent)),
               onTap: () => Navigator.pop(ctx, 'delete'),
             ),
         ]),
@@ -194,7 +198,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         c.setReplyTo(m);
       case 'copy':
         await Clipboard.setData(ClipboardData(text: m.text ?? ''));
-        _snack('اتنسخت');
+        _snack((s) => s.copied);
       case 'later':
         final at = await showReplyLaterPicker(context);
         if (at == null) return;
@@ -206,7 +210,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           'done': false,
           'notified': false,
         }, onConflict: 'user_id,message_id');
-        _snack('هفكرك ${Fmt.chatListTime(at)} ${Fmt.time(at)} ⏰');
+        _snack((s) => s.willRemindYou(Fmt.dayAndTime(at, s)));
       case 'receipts':
         _showReceipts(m);
       case 'delete':
@@ -223,11 +227,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         child: ListView(shrinkWrap: true, children: [
           ListTile(
               leading: const Icon(Icons.done_all_rounded, color: Colors.lightBlue),
-              title: Text('قرأها (${r.read.length})')),
+              title: Text(context.s.readBy(r.read.length))),
           for (final p in r.read)
             ListTile(leading: Avatar(name: p.name, url: p.avatarUrl, radius: 18), title: Text(p.name)),
           const Divider(),
-          ListTile(leading: const Icon(Icons.done_all_rounded), title: Text('وصلته بس (${r.delivered.length})')),
+          ListTile(leading: const Icon(Icons.done_all_rounded), title: Text(context.s.deliveredTo(r.delivered.length))),
           for (final p in r.delivered)
             ListTile(leading: Avatar(name: p.name, url: p.avatarUrl, radius: 18), title: Text(p.name)),
         ]),
@@ -244,19 +248,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final myId = ctrl.myId;
     final profiles = ctrl.chat.profiles;
     final other = ctrl.isGroup ? null : profiles[ctrl.members.keys.firstWhere((id) => id != myId, orElse: () => myId)];
-    final title = ctrl.isGroup ? (ctrl.title ?? 'جروب') : (other?.name ?? '...');
+    final title = ctrl.isGroup ? (ctrl.title ?? context.s.group) : (other?.name ?? '...');
 
     // The line under the name: typing / online / last seen / members
     String subtitle;
     final typing = ctrl.typingNames;
     if (typing.isNotEmpty) {
-      subtitle = ctrl.isGroup ? '${typing.join('، ')} بيكتب...' : 'بيكتب...';
+      subtitle = ctrl.isGroup ? context.s.typingNames(typing.join(context.s.listSeparator)) : context.s.typing;
     } else if (ctrl.isGroup) {
-      subtitle = ctrl.members.values.map((m) => profiles[m.userId]?.name ?? '').where((n) => n.isNotEmpty).join('، ');
+      subtitle = ctrl.members.values
+          .map((m) => profiles[m.userId]?.name ?? '')
+          .where((n) => n.isNotEmpty)
+          .join(context.s.listSeparator);
     } else if (other != null && online.isOnline(other.id)) {
-      subtitle = 'متصل الآن';
+      subtitle = context.s.onlineNow;
     } else {
-      subtitle = (other?.showLastSeen ?? false) ? Fmt.lastSeen(other?.lastSeenAt) : '';
+      subtitle = (other?.showLastSeen ?? false) ? Fmt.lastSeen(other?.lastSeenAt, context.s) : '';
     }
 
     final items = ctrl.messages.reversed.toList();
@@ -295,15 +302,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         actions: [
           if (!ctrl.isGroup)
             IconButton(
-              tooltip: 'شوف وهو بيكتب',
+              tooltip: context.s.liveTyping,
               isSelected: ctrl.myLiveTypingOptIn,
               icon: const Icon(Icons.visibility_off_outlined),
               selectedIcon: const Icon(Icons.visibility_rounded),
               onPressed: () async {
                 final enable = !ctrl.myLiveTypingOptIn;
                 await ctrl.setLiveTyping(enable);
-                _snack(
-                    enable ? 'شغّلت "شوف وهو بيكتب" 👀 — هتشتغل لما الطرف التاني يشغلها كمان' : 'قفلت "شوف وهو بيكتب"');
+                _snack((s) => enable ? s.liveTypingOn : s.liveTypingOff);
               },
             ),
           IconButton(
@@ -317,10 +323,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           child: ctrl.loading && items.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : items.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       icon: Icons.lock_outline_rounded,
-                      title: 'الرسايل هنا متشفرة من طرف لطرف 🔒',
-                      subtitle: 'محدش غيركم يقدر يقراها — ولا حتى السيرفر',
+                      title: context.s.emptyChatTitle,
+                      subtitle: context.s.emptyChatHint,
                     )
                   : ListView.builder(
                       controller: _scroll,
@@ -361,7 +367,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           replyTo: ctrl.replyTo,
           replyName: ctrl.replyTo == null
               ? null
-              : (ctrl.replyTo!.senderId == myId ? 'نفسك' : profiles[ctrl.replyTo!.senderId]?.name),
+              : (ctrl.replyTo!.senderId == myId ? context.s.yourself : profiles[ctrl.replyTo!.senderId]?.name),
           onCancelReply: () => ctrl.setReplyTo(null),
         ),
       ]),
@@ -380,10 +386,7 @@ class _DayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final local = at.toLocal();
-    final now = DateTime.now();
-    final diff = DateTime(now.year, now.month, now.day).difference(DateTime(local.year, local.month, local.day)).inDays;
-    final label = diff == 0 ? 'النهارده' : (diff == 1 ? 'امبارح' : DateFormat('d MMMM yyyy', 'ar').format(local));
+    final label = Fmt.day(at, context.s, withYear: true);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Chip(label: Text(label, style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact),
@@ -412,7 +415,7 @@ class _LiveDraftBanner extends StatelessWidget {
           border: Border.all(color: scheme.tertiary.withValues(alpha: 0.4), style: BorderStyle.solid),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('👀 $name بيكتب دلوقتي:', style: TextStyle(fontSize: 12, color: scheme.tertiary)),
+          Text(context.s.typingNow(name), style: TextStyle(fontSize: 12, color: scheme.tertiary)),
           const SizedBox(height: 2),
           Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontStyle: FontStyle.italic)),
         ]),

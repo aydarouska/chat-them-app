@@ -18,8 +18,8 @@ declare
 begin
   for v_user in
     select * from (values
-      (v_ahmed, 'ahmed@demo.app', 'ahmed', 'أحمد (تجربة)'),
-      (v_sara,  'sara@demo.app',  'sara',  'سارة (تجربة)')
+      (v_ahmed, 'ahmed@demo.app', 'ahmed', 'Ahmed (demo)'),
+      (v_sara,  'sara@demo.app',  'sara',  'Sara (demo)')
     ) as t(id, email, username, display_name)
   loop
     -- The account itself in Supabase's auth table
@@ -56,8 +56,8 @@ begin
   on conflict do nothing;
 
   -- Demo group owned by Ahmed with Sara as a member (first check that it doesn't already exist)
-  if not exists (select 1 from public.chat_conversations where kind = 'group' and title = 'فريق التجربة 👋' and created_by = v_ahmed) then
-    insert into public.chat_conversations (kind, title, created_by) values ('group', 'فريق التجربة 👋', v_ahmed)
+  if not exists (select 1 from public.chat_conversations where kind = 'group' and title = 'Demo team 👋' and created_by = v_ahmed) then
+    insert into public.chat_conversations (kind, title, created_by) values ('group', 'Demo team 👋', v_ahmed)
     returning id into v_conv;
     insert into public.chat_conversation_members (conversation_id, user_id, role)
     values (v_conv, v_ahmed, 'owner'), (v_conv, v_sara, 'member');

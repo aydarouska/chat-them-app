@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import '../l10n/app_strings.dart';
+
 /// =====================================================================
 /// Models — the shape of the data inside the app
 /// Every model has a fromJson that reads the database row as Supabase returns it
@@ -30,6 +32,13 @@ class Profile {
 
   /// The name shown: the display name, or the username if it is empty
   String get name => displayName.trim().isEmpty ? username : displayName;
+
+  /// "@username". The invisible left-to-right mark keeps the @ before the name in the Arabic layout too
+  String get handle => '\u200E@$username';
+
+  /// The default "about" is written by the database in one language, so anyone who hasn't changed it
+  /// sees it in the app's current language
+  String aboutText(AppStrings s) => AppStrings.supported.any((l) => l.defaultAbout == about) ? s.defaultAbout : about;
 
   /// First letter for the avatar when there is no picture
   String get initial => name.isEmpty ? '?' : name.characters.first.toUpperCase();
@@ -194,24 +203,24 @@ class ChatMessage {
       );
 
   /// Short message preview (for the chat list and replies)
-  String preview() {
-    if (isDeleted) return '🚫 الرسالة دي اتحذفت';
+  String preview(AppStrings s) {
+    if (isDeleted) return s.messageDeleted;
     switch (kind) {
       case MessageKind.text:
-        return text ?? '🔒 رسالة مشفرة';
+        return text ?? s.encryptedMessage;
       case MessageKind.image:
         final c = payload?['caption'] as String?;
-        return '📷 ${c == null || c.isEmpty ? 'صورة' : c}';
+        return '📷 ${c == null || c.isEmpty ? s.photo : c}';
       case MessageKind.voice:
-        return '🎤 رسالة صوتية';
+        return '🎤 ${s.voiceMessage}';
       case MessageKind.file:
-        return '📎 ${payload?['name'] ?? 'ملف'}';
+        return '📎 ${payload?['name'] ?? s.file}';
       case MessageKind.geoLocked:
-        return '📍 رسالة مقفولة بمكان';
+        return '📍 ${s.geoLockedMessage}';
       case MessageKind.timeCapsule:
-        return '⏳ كبسولة زمنية';
+        return '⏳ ${s.timeCapsule}';
       case MessageKind.sharedNote:
-        return '✍️ ${payload?['title'] ?? 'ورقة مشتركة'}';
+        return '✍️ ${payload?['title'] ?? s.sharedNote}';
       case MessageKind.system:
         return text ?? '';
     }
@@ -251,5 +260,5 @@ class ConversationSummary {
     return null;
   }
 
-  String displayTitle(String myId) => isGroup ? (title ?? 'جروب') : (other(myId)?.name ?? 'محادثة');
+  String displayTitle(String myId, AppStrings s) => isGroup ? (title ?? s.group) : (other(myId)?.name ?? s.chat);
 }
