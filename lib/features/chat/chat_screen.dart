@@ -16,6 +16,7 @@ import '../../data/models.dart';
 import '../../l10n/app_strings.dart';
 import '../exclusive/compose_sheets.dart';
 import '../exclusive/tone_check.dart';
+import '../safety/safety_sheets.dart';
 import 'chat_controller.dart';
 import 'widgets/composer.dart';
 import 'widgets/message_bubble.dart';
@@ -174,6 +175,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               title: Text(context.s.replyLater),
               onTap: () => Navigator.pop(ctx, 'later'),
             ),
+          if (!mine && m.kind != MessageKind.system)
+            ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: Text(context.s.reportMessage),
+              onTap: () => Navigator.pop(ctx, 'report'),
+            ),
           if (mine && c.isGroup)
             ListTile(
               leading: const Icon(Icons.info_outline_rounded),
@@ -212,6 +219,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
           'notified': false,
         }, onConflict: 'user_id,message_id');
         _snack((s) => s.willRemindYou(Fmt.dayAndTime(at, s)));
+      case 'report':
+        await showReportSheet(context, c.chat, m.senderId, conversationId: m.conversationId, message: m);
       case 'receipts':
         _showReceipts(m);
       case 'delete':
@@ -267,7 +276,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       subtitle = (other?.showLastSeen ?? false) ? Fmt.lastSeen(other?.lastSeenAt, context.s) : '';
     }
 
-    final items = ctrl.messages.reversed.toList();
+    final items = ctrl.visibleMessages.reversed.toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -356,21 +365,41 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         ),
         if (ctrl.liveDraft != null && ctrl.liveDraft!.isNotEmpty)
           _LiveDraftBanner(text: ctrl.liveDraft!, name: other?.name ?? ''),
-        Composer(
-          onSendText: _sendText,
-          onChanged: ctrl.onComposerChanged,
-          onAttach: _onAttach,
-          onVoice: (file, ms, wave) async {
-            await ctrl.sendVoice(await file.readAsBytes(), durationMs: ms, waveform: wave);
-            await file.delete();
-            _jumpToBottom();
-          },
-          replyTo: ctrl.replyTo,
-          replyName: ctrl.replyTo == null
-              ? null
-              : (ctrl.replyTo!.senderId == myId ? context.s.yourself : profiles[ctrl.replyTo!.senderId]?.name),
-          onCancelReply: () => ctrl.setReplyTo(null),
-        ),
+        if (ctrl.blockedByMe)
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(context.s.chatBlockedByMe, textAlign: TextAlign.center),
+                TextButton(
+                  onPressed: () async {
+                    try {
+                      await ctrl.setBlocked(other!.id, false);
+                    } catch (e) {
+                      _snack((s) => s.somethingWentWrong(e));
+                    }
+                  },
+                  child: Text(context.s.unblock),
+                ),
+              ]),
+            ),
+          )
+        else
+          Composer(
+            onSendText: _sendText,
+            onChanged: ctrl.onComposerChanged,
+            onAttach: _onAttach,
+            onVoice: (file, ms, wave) async {
+              await ctrl.sendVoice(await file.readAsBytes(), durationMs: ms, waveform: wave);
+              await file.delete();
+              _jumpToBottom();
+            },
+            replyTo: ctrl.replyTo,
+            replyName: ctrl.replyTo == null
+                ? null
+                : (ctrl.replyTo!.senderId == myId ? context.s.yourself : profiles[ctrl.replyTo!.senderId]?.name),
+            onCancelReply: () => ctrl.setReplyTo(null),
+          ),
       ]),
     );
   }

@@ -55,5 +55,11 @@ class KeyStore {
     }
   }
 
+  /// Remove the key from the device for good (when the account is deleted)
+  Future<void> forget(String userId) async {
+    await _storage.delete(key: _slot(userId));
+    clear();
+  }
+
   void clear() => _privateKey = null;
 }

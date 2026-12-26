@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/demo_accounts.dart';
+import '../../core/env.dart';
 import '../../core/language_switch.dart';
 import '../../l10n/app_strings.dart';
 
@@ -176,6 +178,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       validator: (v) => (v ?? '').length >= 8 ? null : context.s.passwordRule,
                       onFieldSubmitted: (_) => _submit(),
                     ),
+                    if (_signUp) ...[
+                      const SizedBox(height: 12),
+                      Text(context.s.agreeToTerms,
+                          textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                      TextButton(
+                        onPressed: () => launchUrl(Uri.parse(Env.privacyUrl), mode: LaunchMode.externalApplication),
+                        child: Text(context.s.privacyPolicy),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     FilledButton(
                       onPressed: _busy ? null : _submit,

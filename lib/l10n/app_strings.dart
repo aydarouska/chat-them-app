@@ -241,6 +241,31 @@ abstract class AppStrings {
   String get encryption;
   String get encryptionHint;
   String get signOut;
+
+  // --------------- Safety and account ---------------
+  String get block;
+  String get unblock;
+  String get blockHint;
+  String get blocked;
+  String get blockedPeople;
+  String get noBlockedPeople;
+  String get chatBlockedByMe;
+  String get demoCannotBlock;
+  String get report;
+  String get reportMessage;
+  String get reportWhy;
+  String get reportSpam;
+  String get reportAbuse;
+  String get reportIllegal;
+  String get reportOther;
+  String get reportSharesText;
+  String get reportSent;
+  String get deleteAccount;
+  String get deleteAccountWarning;
+  String get deleteForGood;
+  String get demoCannotDelete;
+  String get privacyPolicy;
+  String get agreeToTerms;
 }
 
 class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {

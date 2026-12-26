@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -84,6 +85,16 @@ class MediaService {
     final clear = await E2ee.decryptBytes(enc, base64Decode(mk));
     await cached.writeAsBytes(clear, flush: true);
     return cached;
+  }
+
+  /// Remove all decrypted media from the device (when the account is deleted)
+  Future<void> clear() async {
+    if (kIsWeb) return; // The web version keeps no files
+    for (final dir in [await _cacheDir(), await _outboxDir()]) {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    }
+    _cache = null;
+    _outbox = null;
   }
 
   static String extensionFor(ChatMessage m) {

@@ -10,6 +10,8 @@ begin;
 drop trigger if exists chat_demo_protect_profile on public.chat_profiles;
 drop trigger if exists chat_demo_protect_message on public.chat_messages;
 drop trigger if exists chat_demo_protect_member on public.chat_conversation_members;
+drop trigger if exists chat_demo_protect_block on public.chat_blocks;
+drop trigger if exists chat_demo_protect_account on public.chat_profiles;
 
 update public.chat_profiles set public_key = '1+deR0N5nZImykEG4urB0nDStrK3csbuEd8taKZiow4=' where id = 'a0000000-0000-4000-8000-000000000001';
 update public.chat_profiles set public_key = '0yjKlPfNW4e8asurNCLwJNhomFSDB8Qt30oQzMjSpwY=' where id = 'a0000000-0000-4000-8000-000000000002';
@@ -92,6 +94,14 @@ create trigger chat_demo_protect_message before update or delete on public.chat_
   execute function chat_private.demo_refuse();
 create trigger chat_demo_protect_member before delete on public.chat_conversation_members
   for each row when (old.conversation_id in ('dffd756b-7585-44f4-ba51-a9ab31cc9150', 'a0000000-0000-4000-8000-0000000000e5', '49f72d64-4674-4865-ae55-6f2ce17131af'))
+  execute function chat_private.demo_refuse();
+
+-- One visitor must not block the demo people from each other for everyone else, or delete a demo account
+create trigger chat_demo_protect_block before insert on public.chat_blocks
+  for each row when (new.blocker_id in ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000004'))
+  execute function chat_private.demo_refuse();
+create trigger chat_demo_protect_account before delete on public.chat_profiles
+  for each row when (old.id in ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000004'))
   execute function chat_private.demo_refuse();
 
 commit;

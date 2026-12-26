@@ -64,6 +64,8 @@ begin;
 drop trigger if exists chat_demo_protect_profile on public.chat_profiles;
 drop trigger if exists chat_demo_protect_message on public.chat_messages;
 drop trigger if exists chat_demo_protect_member on public.chat_conversation_members;
+drop trigger if exists chat_demo_protect_block on public.chat_blocks;
+drop trigger if exists chat_demo_protect_account on public.chat_profiles;
 
 ''');
   for (final a in DemoAccounts.all) {
@@ -145,6 +147,14 @@ create trigger chat_demo_protect_message before update or delete on public.chat_
   execute function chat_private.demo_refuse();
 create trigger chat_demo_protect_member before delete on public.chat_conversation_members
   for each row when (old.conversation_id in (${chats.map((c) => _q(c.$2)).join(', ')}))
+  execute function chat_private.demo_refuse();
+
+-- One visitor must not block the demo people from each other for everyone else, or delete a demo account
+create trigger chat_demo_protect_block before insert on public.chat_blocks
+  for each row when (new.blocker_id in (${DemoAccounts.all.map((a) => _q(a.id)).join(', ')}))
+  execute function chat_private.demo_refuse();
+create trigger chat_demo_protect_account before delete on public.chat_profiles
+  for each row when (old.id in (${DemoAccounts.all.map((a) => _q(a.id)).join(', ')}))
   execute function chat_private.demo_refuse();
 
 commit;

@@ -4,6 +4,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Notifications: google-services.json is not on GitHub, so the app also has to build without it
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.chatthem.chat_them"
     compileSdk = flutter.compileSdkVersion

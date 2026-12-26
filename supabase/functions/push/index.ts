@@ -51,7 +51,8 @@ const textsFor = (language?: string) => (language === "ar" ? texts.ar : texts.en
 
 Deno.serve(async (req) => {
   // Security: only the database, which holds the secret, can call this function
-  if (req.headers.get("x-push-secret") !== Deno.env.get("PUSH_SECRET")) {
+  const secret = Deno.env.get("PUSH_SECRET");
+  if (!secret || req.headers.get("x-push-secret") !== secret) {
     return new Response("forbidden", { status: 403 });
   }
 
@@ -84,6 +85,10 @@ async function handleMessage(messageId: string) {
       .neq("user_id", msg.sender_id),
   ]);
 
+  // People who blocked the sender don't hear from them, in groups either
+  const { data: blocks } = await admin.from("chat_blocks").select("blocker_id").eq("blocked_id", msg.sender_id);
+  const blockedBy = new Set((blocks ?? []).map((b) => b.blocker_id));
+
   const now = Date.now();
   // In groups the title = the group name, in direct chats = the sender's name
   const title = conv?.kind === "group" ? `${conv.title}` : (sender?.display_name ?? "Chat Them");
@@ -94,7 +99,7 @@ async function handleMessage(messageId: string) {
   const receivers: { token: string; language?: string }[] = (members ?? []).flatMap((m: any) => {
     const token = m.chat_profiles?.fcm_token as string | undefined;
     const muted = m.muted_until && new Date(m.muted_until).getTime() > now;
-    return token && !muted ? [{ token, language: m.chat_profiles?.language }] : [];
+    return token && !muted && !blockedBy.has(m.user_id) ? [{ token, language: m.chat_profiles?.language }] : [];
   });
 
   await Promise.all(receivers.map((r) => {
@@ -150,6 +155,7 @@ async function googleAccessToken(sa: { client_email: string; private_key: string
     }),
   });
   const data = await res.json();
+  if (!data.access_token) throw new Error(`Google refused the service account: ${data.error}`);
   // 55 minutes = 55 * 60 * 1000 ms (a little under an hour, to be safe)
   cachedToken = { value: data.access_token, expires: Date.now() + 55 * 60 * 1000 };
   return cachedToken.value;
@@ -177,6 +183,7 @@ async function sendFcm(token: string, title: string, body: string, data: Record<
       }),
     },
   );
+  if (!res.ok) console.error("fcm", res.status, await res.text());
 
   // Dead token (the user uninstalled the app) => clear it from the profile
   if (res.status === 404 || res.status === 400) {

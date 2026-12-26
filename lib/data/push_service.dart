@@ -3,10 +3,12 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/env.dart';
+
 /// =====================================================================
 /// Notifications (FCM)
-/// If the Firebase files are not added (google-services.json / GoogleService-Info.plist),
-/// the app carries on without notifications — it does not crash.
+/// Android reads android/app/google-services.json; iOS takes its keys from env.json.
+/// Neither is on GitHub. Without them the app carries on without notifications — it does not crash.
 /// =====================================================================
 class PushService {
   PushService(this._client);
@@ -14,10 +16,21 @@ class PushService {
   final SupabaseClient _client;
   bool _ready = false;
 
+  /// null on Android => Firebase uses google-services.json
+  static FirebaseOptions? get _iosOptions =>
+      defaultTargetPlatform == TargetPlatform.iOS && !kIsWeb && Env.firebaseAppId.isNotEmpty
+          ? const FirebaseOptions(
+              apiKey: Env.firebaseApiKey,
+              appId: Env.firebaseAppId,
+              messagingSenderId: Env.firebaseSenderId,
+              projectId: Env.firebaseProjectId,
+            )
+          : null;
+
   /// [onOpenConversation] is called when the user taps a notification
   Future<void> init({required void Function(String conversationId) onOpenConversation}) async {
     try {
-      if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+      if (Firebase.apps.isEmpty) await Firebase.initializeApp(options: _iosOptions);
       final fcm = FirebaseMessaging.instance;
       await fcm.requestPermission();
       final token = await fcm.getToken();

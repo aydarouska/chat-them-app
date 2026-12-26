@@ -42,6 +42,9 @@ class ChatService {
   Stream<ChatMessage> get onSent => _sentCtrl.stream;
   Stream<Map<String, dynamic>> get onInbox => _inboxCtrl.stream;
 
+  /// People I blocked. The server enforces it; this copy is for the screens
+  final Set<String> blocked = {};
+
   RealtimeChannel? _userChannel;
   Timer? _flushTimer;
   bool _flushing = false;
@@ -52,6 +55,7 @@ class ChatService {
 
   Future<void> start() async {
     await keys.ensureIdentity();
+    await _loadBlocked();
     _subscribeUserChannel();
     // Every 8 seconds, try to flush the outbox (in case something is stuck because of the network)
     _flushTimer = Timer.periodic(const Duration(seconds: 8), (_) => flushOutbox());
@@ -63,6 +67,7 @@ class ChatService {
     if (_userChannel != null) await client.removeChannel(_userChannel!);
     _userChannel = null;
     _profiles.clear();
+    blocked.clear();
     keys.clear();
   }
 
@@ -78,7 +83,7 @@ class ChatService {
             // "Delivered" mark (grey ✓✓): the phone received the message even if the chat is closed
             final conv = data['conversation_id'] as String?;
             final at = data['created_at'] as String?;
-            if (conv != null && at != null && data['sender_id'] != myId) {
+            if (conv != null && at != null && data['sender_id'] != myId && !blocked.contains(data['sender_id'])) {
               unawaited(markDelivered(conv, DateTime.parse(at)));
             }
           },
@@ -138,6 +143,50 @@ class ChatService {
   Future<void> updateMyProfile(Map<String, dynamic> values) async {
     await client.from('chat_profiles').update(values).eq('id', myId);
     await fetchProfiles([myId], refresh: true);
+  }
+
+  // ===================================================================
+  // Safety: blocking, reporting, deleting the account
+  // ===================================================================
+
+  Future<void> _loadBlocked() async {
+    try {
+      final rows = await client.from('chat_blocks').select('blocked_id').eq('blocker_id', myId);
+      blocked
+        ..clear()
+        ..addAll(rows.map((r) => r['blocked_id'] as String));
+    } catch (_) {
+      // Offline => the server still refuses the messages, so nothing gets through
+    }
+  }
+
+  Future<void> block(String userId) async {
+    await client.from('chat_blocks').upsert({'blocker_id': myId, 'blocked_id': userId}, ignoreDuplicates: true);
+    blocked.add(userId);
+  }
+
+  Future<void> unblock(String userId) async {
+    await client.from('chat_blocks').delete().eq('blocker_id', myId).eq('blocked_id', userId);
+    blocked.remove(userId);
+  }
+
+  /// [message] is sent as readable text, because the server only has the encrypted copy
+  Future<void> report(String userId, ReportReason reason, {String? conversationId, ChatMessage? message}) =>
+      client.rpc('chat_report', params: {
+        'p_user_id': userId,
+        'p_reason': reason.name,
+        'p_conversation_id': conversationId,
+        'p_message_id': message?.id,
+        'p_message_text': message?.text,
+      });
+
+  /// Deletes the account on the server, then everything this device kept about it
+  Future<void> deleteAccount() async {
+    final uid = myId;
+    await client.functions.invoke('delete-account');
+    await local.clearFor(uid);
+    await media.clear();
+    await keys.forget(uid);
   }
 
   // ===================================================================
@@ -459,6 +508,9 @@ class ChatService {
     }
   }
 }
+
+/// The same values as the check on chat_reports.reason
+enum ReportReason { spam, abuse, illegal, other }
 
 /// Reasons the server refuses to open a locked message
 enum UnlockFailure { tooEarly, locationRequired, tooFar, unknown }

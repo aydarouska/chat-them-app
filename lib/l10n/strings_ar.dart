@@ -401,4 +401,53 @@ class StringsAr extends AppStrings {
       'المفتاح الخاص محفوظ في المخزن الآمن للموبايل بس.';
   @override
   String get signOut => 'تسجيل خروج';
+
+  // --------------- Safety and account ---------------
+  @override
+  String get block => 'حظر';
+  @override
+  String get unblock => 'إلغاء الحظر';
+  @override
+  String get blockHint => 'مش هيقدر يبعتلك تاني، ورسايله في الجروبات مش هتظهرلك. ومش هيوصله إنك حظرته.';
+  @override
+  String get blocked => 'محظور';
+  @override
+  String get blockedPeople => 'الأشخاص المحظورين';
+  @override
+  String get noBlockedPeople => 'مفيش حد محظور عندك';
+  @override
+  String get chatBlockedByMe => 'إنت حاظر الشخص ده. الغي الحظر علشان تكتبله تاني.';
+  @override
+  String get demoCannotBlock => 'حسابات التجربة مشتركة بين كل الناس، فمينفعش تحظر منها. اعمل حساب باسمك علشان تجرّب';
+  @override
+  String get report => 'إبلاغ';
+  @override
+  String get reportMessage => 'الإبلاغ عن الرسالة';
+  @override
+  String get reportWhy => 'إيه المشكلة؟';
+  @override
+  String get reportSpam => 'سبام أو نصب';
+  @override
+  String get reportAbuse => 'مضايقة أو كراهية';
+  @override
+  String get reportIllegal => 'محتوى غير قانوني أو عنيف';
+  @override
+  String get reportOther => 'حاجة تانية';
+  @override
+  String get reportSharesText => 'نسخة من الرسالة دي هتتبعت مع البلاغ علشان الفريق يقدر يقراها.';
+  @override
+  String get reportSent => 'شكرًا، البلاغ وصلنا وهنراجعه';
+  @override
+  String get deleteAccount => 'مسح حسابي';
+  @override
+  String get deleteAccountWarning =>
+      'بروفايلك ورسايلك وصورك وشاتاتك هيتمسحوا نهائيًا، وعند الناس اللي كلمتهم كمان. ومفيش رجوع في الخطوة دي.';
+  @override
+  String get deleteForGood => 'امسح نهائيًا';
+  @override
+  String get demoCannotDelete => 'حسابات التجربة مينفعش تتمسح. اعمل حساب باسمك علشان تجرّب';
+  @override
+  String get privacyPolicy => 'الخصوصية والشروط';
+  @override
+  String get agreeToTerms => 'بإنشاء الحساب إنت موافق على سياسة الخصوصية والشروط. المحتوى المسيء ممنوع.';
 }

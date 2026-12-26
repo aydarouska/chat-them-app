@@ -165,6 +165,12 @@ class LocalStore {
 
   Future<void> dequeue(String id) => db.delete('outbox', where: 'id = ?', whereArgs: [id]);
 
+  /// Remove everything kept for one account (when it is deleted)
+  Future<void> clearFor(String ownerId) async {
+    await db.delete('messages', where: 'owner_id = ?', whereArgs: [ownerId]);
+    await db.delete('outbox', where: 'owner_id = ?', whereArgs: [ownerId]);
+  }
+
   Future<void> clearAll() async {
     await db.delete('messages');
     await db.delete('outbox');

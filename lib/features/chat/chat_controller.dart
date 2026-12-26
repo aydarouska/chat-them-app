@@ -225,7 +225,7 @@ class ChatController extends ChangeNotifier {
 
   void _onTyping(Map<String, dynamic> d) {
     final uid = d['user_id'] as String?;
-    if (uid == null || uid == myId) return;
+    if (uid == null || uid == myId || chat.blocked.contains(uid)) return;
     // The indicator stays for 4 seconds after the last signal (the typing side sends one every 2.5 seconds)
     _typing[uid] = DateTime.now().add(const Duration(seconds: 4));
     _notify();
@@ -261,6 +261,21 @@ class ChatController extends ChangeNotifier {
       _draftDebounce = Timer(const Duration(milliseconds: 150), () => _sendDraft(text));
     }
   }
+
+  /// Direct chat with someone I blocked => writing is off until I unblock them
+  bool get blockedByMe => !isGroup && _other != null && chat.blocked.contains(_other!.userId);
+
+  /// What the screen shows: everything except the messages of people I blocked, in groups
+  List<ChatMessage> get visibleMessages =>
+      isGroup ? messages.where((m) => !chat.blocked.contains(m.senderId)).toList() : messages;
+
+  Future<void> setBlocked(String userId, bool value) async {
+    value ? await chat.block(userId) : await chat.unblock(userId);
+    _notify();
+  }
+
+  /// Redraw after a change made outside this class (a block from the info screen)
+  void refreshView() => _notify();
 
   Member? get _other => members.values.where((m) => m.userId != myId).firstOrNull;
   Member? get _me => members[myId];

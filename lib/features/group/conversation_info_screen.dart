@@ -9,6 +9,7 @@ import '../../crypto/e2ee.dart';
 import '../../data/models.dart';
 import '../../l10n/app_strings.dart';
 import '../chat/chat_controller.dart';
+import '../safety/safety_sheets.dart';
 
 /// Conversation info: members and roles, mute, safety number, leaving
 class ConversationInfoScreen extends ConsumerWidget {
@@ -34,6 +35,22 @@ class ConversationInfoScreen extends ConsumerWidget {
         ref.invalidate(chatControllerProvider(conversationId));
       } catch (e) {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+
+    /// Block after a confirmation, or unblock right away
+    Future<void> toggleBlock(String userId) async {
+      if (!chat.blocked.contains(userId)) {
+        // Refresh the chat behind this screen too
+        if (await confirmBlock(context, chat, userId)) ctrl.refreshView();
+        return;
+      }
+      try {
+        await ctrl.setBlocked(userId, false);
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.s.somethingWentWrong(e))));
+        }
       }
     }
 
@@ -114,6 +131,22 @@ class ConversationInfoScreen extends ConsumerWidget {
             },
           ),
 
+        // ---------------- Block and report ----------------
+        if (!ctrl.isGroup && other != null) ...[
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.block_rounded, color: Colors.redAccent),
+            title: Text(ctrl.blockedByMe ? context.s.unblock : context.s.block,
+                style: const TextStyle(color: Colors.redAccent)),
+            onTap: () => toggleBlock(other.id),
+          ),
+          ListTile(
+            leading: const Icon(Icons.flag_outlined, color: Colors.redAccent),
+            title: Text(context.s.report, style: const TextStyle(color: Colors.redAccent)),
+            onTap: () => showReportSheet(context, chat, other.id, conversationId: conversationId),
+          ),
+        ],
+
         // ---------------- Members ----------------
         if (ctrl.isGroup) ...[
           const Divider(),
@@ -145,25 +178,41 @@ class ConversationInfoScreen extends ConsumerWidget {
                   : Chip(
                       label: Text(m.role == 'owner' ? context.s.owner : context.s.admin),
                       visualDensity: VisualDensity.compact),
-              onLongPress: !amAdmin || m.userId == myId || m.role == 'owner'
+              // Everyone can block or report a member; only admins can change roles
+              onTap: m.userId == myId
                   ? null
                   : () async {
                       final action = await showModalBottomSheet<String>(
                         context: context,
                         builder: (ctx) => SafeArea(
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            if (amAdmin && m.role != 'owner') ...[
+                              ListTile(
+                                title: Text(m.role == 'admin' ? context.s.removeAdmin : context.s.makeAdmin),
+                                onTap: () => Navigator.pop(ctx, 'role'),
+                              ),
+                              ListTile(
+                                title: Text(context.s.removeFromGroup, style: const TextStyle(color: Colors.redAccent)),
+                                onTap: () => Navigator.pop(ctx, 'remove'),
+                              ),
+                            ],
                             ListTile(
-                              title: Text(m.role == 'admin' ? context.s.removeAdmin : context.s.makeAdmin),
-                              onTap: () => Navigator.pop(ctx, 'role'),
+                              title: Text(chat.blocked.contains(m.userId) ? context.s.unblock : context.s.block,
+                                  style: const TextStyle(color: Colors.redAccent)),
+                              onTap: () => Navigator.pop(ctx, 'block'),
                             ),
                             ListTile(
-                              title: Text(context.s.removeFromGroup, style: const TextStyle(color: Colors.redAccent)),
-                              onTap: () => Navigator.pop(ctx, 'remove'),
+                              title: Text(context.s.report, style: const TextStyle(color: Colors.redAccent)),
+                              onTap: () => Navigator.pop(ctx, 'report'),
                             ),
                           ]),
                         ),
                       );
-                      if (action == 'role') {
+                      if (action == 'block') {
+                        await toggleBlock(m.userId);
+                      } else if (action == 'report' && context.mounted) {
+                        await showReportSheet(context, chat, m.userId, conversationId: conversationId);
+                      } else if (action == 'role') {
                         await rpc('chat_set_member_role', {
                           'p_conversation_id': conversationId,
                           'p_user_id': m.userId,

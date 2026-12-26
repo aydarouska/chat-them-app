@@ -16,6 +16,7 @@ import 'features/exclusive/reply_later_screen.dart';
 import 'features/exclusive/shared_note_screen.dart';
 import 'features/group/conversation_info_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/safety/blocked_people_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'l10n/app_strings.dart';
 
@@ -57,6 +58,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: 'new-chat', builder: (_, __) => const NewChatScreen()),
           GoRoute(path: 'new-group', builder: (_, __) => const NewGroupScreen()),
           GoRoute(path: 'settings', builder: (_, __) => const SettingsScreen()),
+          GoRoute(path: 'blocked', builder: (_, __) => const BlockedPeopleScreen()),
           GoRoute(path: 'reply-later', builder: (_, __) => const ReplyLaterScreen()),
           GoRoute(
             path: 'chat/:id',

@@ -405,4 +405,56 @@ class StringsEn extends AppStrings {
       'The private key is kept only in the secure storage of your phone.';
   @override
   String get signOut => 'Sign out';
+
+  // --------------- Safety and account ---------------
+  @override
+  String get block => 'Block';
+  @override
+  String get unblock => 'Unblock';
+  @override
+  String get blockHint =>
+      'They can no longer message you, and their group messages are hidden from you. They are not told.';
+  @override
+  String get blocked => 'Blocked';
+  @override
+  String get blockedPeople => 'Blocked people';
+  @override
+  String get noBlockedPeople => "You haven't blocked anyone";
+  @override
+  String get chatBlockedByMe => 'You blocked this person. Unblock them to write again.';
+  @override
+  String get demoCannotBlock =>
+      'Demo accounts are shared by everyone, so they cannot block people. Create your own account to try it';
+  @override
+  String get report => 'Report';
+  @override
+  String get reportMessage => 'Report this message';
+  @override
+  String get reportWhy => 'What is wrong?';
+  @override
+  String get reportSpam => 'Spam or scam';
+  @override
+  String get reportAbuse => 'Harassment or hate';
+  @override
+  String get reportIllegal => 'Illegal or violent content';
+  @override
+  String get reportOther => 'Something else';
+  @override
+  String get reportSharesText => 'A copy of this message is sent with the report, so our team can read it.';
+  @override
+  String get reportSent => 'Thanks, we got your report and will review it';
+  @override
+  String get deleteAccount => 'Delete my account';
+  @override
+  String get deleteAccountWarning =>
+      'Your profile, messages, photos and chats are deleted for good, for the people you talked to as well. This cannot be undone.';
+  @override
+  String get deleteForGood => 'Delete for good';
+  @override
+  String get demoCannotDelete => 'Demo accounts cannot be deleted. Create your own account to try it';
+  @override
+  String get privacyPolicy => 'Privacy and terms';
+  @override
+  String get agreeToTerms =>
+      'By creating an account you agree to the privacy policy and terms. Abusive content is not allowed.';
 }

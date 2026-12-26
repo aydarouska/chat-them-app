@@ -28,6 +28,7 @@ dependencies:
   sqflite: ^2.4.6
   sqflite_common_ffi_web: ^1.3.2
   supabase_flutter: ^2.18.3
+  url_launcher: ^6.3.0
 
 dev_dependencies:
   flutter_test:

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../core/demo_accounts.dart';
+import '../../core/env.dart';
 import '../../core/language_switch.dart';
 import '../../l10n/app_strings.dart';
 import '../home/chat_list_controller.dart';
@@ -21,6 +24,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Profile? _me;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -78,6 +82,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await _reload();
   }
 
+  /// Delete the account for good, after a clear warning
+  Future<void> _deleteAccount() async {
+    final s = context.s;
+    final messenger = ScaffoldMessenger.of(context);
+    final chat = ref.read(chatServiceProvider);
+    if (DemoAccounts.isDemo(chat.myId)) {
+      messenger.showSnackBar(SnackBar(content: Text(s.demoCannotDelete)));
+      return;
+    }
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.deleteAccount),
+        content: Text(s.deleteAccountWarning),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.deleteForGood, style: const TextStyle(color: Colors.redAccent)),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    setState(() => _deleting = true);
+    try {
+      await chat.deleteAccount();
+      await _logout();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(s.somethingWentWrong(e))));
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
   Future<void> _logout() async {
     final uid = ref.read(chatServiceProvider).myId;
     await ref.read(pushServiceProvider).clearToken();
@@ -93,7 +131,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final me = _me;
     return Scaffold(
       appBar: AppBar(title: Text(context.s.settings)),
-      body: me == null
+      body: me == null || _deleting
           ? const Center(child: CircularProgressIndicator())
           : ListView(children: [
               const SizedBox(height: 20),
@@ -156,9 +194,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 subtitle: Text(context.s.encryptionHint),
               ),
               ListTile(
+                leading: const Icon(Icons.block_rounded),
+                title: Text(context.s.blockedPeople),
+                onTap: () => context.push('/blocked'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.policy_outlined),
+                title: Text(context.s.privacyPolicy),
+                onTap: () => launchUrl(Uri.parse(Env.privacyUrl), mode: LaunchMode.externalApplication),
+              ),
+              const Divider(),
+              ListTile(
                 leading: const Icon(Icons.logout_rounded, color: Colors.redAccent),
                 title: Text(context.s.signOut, style: const TextStyle(color: Colors.redAccent)),
                 onTap: _logout,
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_forever_outlined, color: Colors.redAccent),
+                title: Text(context.s.deleteAccount, style: const TextStyle(color: Colors.redAccent)),
+                onTap: _deleteAccount,
               ),
               const SizedBox(height: 24),
               const Center(child: Text('Chat Them v1.0.0', style: TextStyle(fontSize: 12))),
