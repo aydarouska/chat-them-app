@@ -3,7 +3,7 @@ name: iOS build
 
 on:
   push:
-    branches: [main, ios-build-check]
+    branches: [main]
     paths: ['lib/**', 'ios/**', 'pubspec.*', '.github/workflows/ios.yml']
   workflow_dispatch:
 
