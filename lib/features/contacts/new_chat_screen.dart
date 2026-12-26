@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/demo_accounts.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
@@ -21,6 +22,22 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
   List<Profile> _results = [];
   bool _searching = false;
   Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_suggest());
+  }
+
+  /// Demo visitors don't know any usernames, so show them the other demo people right away
+  Future<void> _suggest() async {
+    final chat = ref.read(chatServiceProvider);
+    if (!DemoAccounts.isDemo(chat.myId)) return;
+    final others = DemoAccounts.all.map((a) => a.id).where((id) => id != chat.myId);
+    final found = await chat.fetchProfiles(others);
+    // Not if they have already typed a search
+    if (mounted && _debounce == null) setState(() => _results = found.values.toList());
+  }
 
   void _onQuery(String q) {
     // Wait 300 ms after the last character before asking the server (not on every character)
@@ -77,8 +94,8 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                     return ListTile(
                       leading: Avatar(name: p.name, url: p.avatarUrl),
                       title: Text(p.name),
-                      subtitle: Text('${p.handle} · ${p.aboutText(context.s)}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle:
+                          Text('${p.handle} · ${p.aboutText(context.s)}', maxLines: 1, overflow: TextOverflow.ellipsis),
                       onTap: () => _open(p),
                     );
                   },

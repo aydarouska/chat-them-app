@@ -37,9 +37,12 @@ class UuidV7 {
 
     final bytes = List<int>.filled(16, 0);
 
-    // First 6 bytes = the time (48 bits). Shift the number and take 8 bits at a time
-    for (var i = 0; i < 6; i++) {
-      bytes[i] = (ms >> (8 * (5 - i))) & 0xFF;
+    // First 6 bytes = the time (48 bits), filled from the last byte to the first.
+    // Dividing by 256 instead of shifting: on the web, >> only works on 32 bits and would cut the time
+    var rest = ms;
+    for (var i = 5; i >= 0; i--) {
+      bytes[i] = rest % 256;
+      rest ~/= 256;
     }
 
     // Byte 6: first 4 bits = version 7 (0x70), other 4 bits = the high part of the counter

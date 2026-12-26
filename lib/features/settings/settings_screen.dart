@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
+import '../../core/demo_accounts.dart';
 import '../../core/language_switch.dart';
 import '../../l10n/app_strings.dart';
 import '../home/chat_list_controller.dart';
@@ -32,7 +33,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (mounted) setState(() => _me = me.values.first);
   }
 
+  /// The demo accounts are shared by all visitors, so their name and photo stay fixed
+  bool _demoLocked() {
+    if (!DemoAccounts.isDemo(ref.read(chatServiceProvider).myId)) return false;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.s.demoProfileFixed)));
+    return true;
+  }
+
   Future<void> _editField(String label, String column, String current) async {
+    if (_demoLocked()) return;
     final c = TextEditingController(text: current);
     final v = await showDialog<String>(
       context: context,
@@ -51,6 +60,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _changeAvatar() async {
+    if (_demoLocked()) return;
     final x =
         await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 512, maxHeight: 512, imageQuality: 85);
     if (x == null) return;

@@ -18,7 +18,8 @@
    - `supabase/migrations/20261226000006_language.sql`
 
    > كل الجداول والدوال بتبدأ بـ `chat_`، فينفع تشغّلهم جوه مشروع Supabase فيه تطبيق تاني من غير ما يتعارضوا.
-4. من **Authentication ← Sign In / Providers ← Email**: لو عايز تجرب بسرعة اقفل **Confirm email**
+4. (اختياري) لو عايز حسابات وشاتات التجربة: شغّل `supabase/seed_demo.sql` وبعده `supabase/seed_demo_messages.sql`
+5. من **Authentication ← Sign In / Providers ← Email**: لو عايز تجرب بسرعة اقفل **Confirm email**
 
 ## 2) المفاتيح
 1. من **Project Settings ← API** خد: `Project URL` و `anon public key`

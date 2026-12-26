@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/demo_accounts.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
@@ -23,6 +24,22 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
   List<Profile> _results = [];
   Timer? _debounce;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_suggest());
+  }
+
+  /// Demo visitors don't know any usernames, so show them the other demo people right away
+  Future<void> _suggest() async {
+    final chat = ref.read(chatServiceProvider);
+    if (!DemoAccounts.isDemo(chat.myId)) return;
+    final others = DemoAccounts.all.map((a) => a.id).where((id) => id != chat.myId);
+    final found = await chat.fetchProfiles(others);
+    // Not if they have already typed a search
+    if (mounted && _debounce == null) setState(() => _results = found.values.toList());
+  }
 
   void _onQuery(String q) {
     _debounce?.cancel();

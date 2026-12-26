@@ -112,7 +112,7 @@ class StringsEn extends AppStrings {
   @override
   String get demoHint => 'Or try it right away with a demo account (open one on each device and chat between them)';
   @override
-  String get tryAsAhmed => 'Try as Ahmed';
+  String get tryAsAdam => 'Try as Adam';
   @override
   String get tryAsSara => 'Try as Sara';
   @override
@@ -388,6 +388,8 @@ class StringsEn extends AppStrings {
   String get name => 'Name';
   @override
   String get about => 'About';
+  @override
+  String get demoProfileFixed => 'Demo accounts keep their name and photo. Create your own account to change yours';
   @override
   String get showOnline => 'Show "Online" and "Last seen"';
   @override

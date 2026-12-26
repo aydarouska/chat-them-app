@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/demo_accounts.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../crypto/e2ee.dart';
@@ -175,7 +176,7 @@ class ConversationInfoScreen extends ConsumerWidget {
                     },
             ),
           const Divider(),
-          if (me?.role != 'owner')
+          if (me?.role != 'owner' && !DemoAccounts.isReadyChat(conversationId))
             ListTile(
               leading: const Icon(Icons.logout_rounded, color: Colors.redAccent),
               title: Text(context.s.leaveGroup, style: const TextStyle(color: Colors.redAccent)),

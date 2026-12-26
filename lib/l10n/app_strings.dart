@@ -83,7 +83,7 @@ abstract class AppStrings {
   String get haveAccount;
   String get noAccount;
   String get demoHint;
-  String get tryAsAhmed;
+  String get tryAsAdam;
   String get tryAsSara;
   String get confirmationSent;
   String get wrongCredentials;
@@ -233,6 +233,7 @@ abstract class AppStrings {
   // --------------- Settings ---------------
   String get name;
   String get about;
+  String get demoProfileFixed;
   String get showOnline;
   String get showOnlineHint;
   String get toneCheck;

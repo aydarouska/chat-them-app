@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../core/demo_accounts.dart';
 import '../../core/language_switch.dart';
 import '../../l10n/app_strings.dart';
 
@@ -70,12 +71,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   /// One-tap sign-in with a demo account — so people trying the app from the portfolio
-  /// don't need to create an account and confirm an email. Both accounts (Ahmed and Sara) are created in the database
+  /// don't need to create an account and confirm an email. Both accounts (Adam and Sara) are created in the database
   /// by supabase/seed_demo.sql, and their password is published on purpose on the demo page and in the README.
   /// The idea: open the app twice (e.g. phone + browser), sign in with one account in each, and chat between them.
   Future<void> _demoLogin({required bool second}) async {
-    _email.text = second ? 'sara@demo.app' : 'ahmed@demo.app';
-    _password.text = 'Demo@12345';
+    _email.text = (second ? DemoAccounts.sara : DemoAccounts.adam).email;
+    _password.text = DemoAccounts.password;
     // If the form is in sign-up mode, switch it back to sign-in so _submit calls signIn rather than signUp
     setState(() => _signUp = false);
     await _submit();
@@ -196,7 +197,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         child: OutlinedButton.icon(
                           onPressed: _busy ? null : () => _demoLogin(second: false),
                           icon: const Icon(Icons.person),
-                          label: Text(context.s.tryAsAhmed),
+                          label: Text(context.s.tryAsAdam),
                         ),
                       ),
                       const SizedBox(width: 12),

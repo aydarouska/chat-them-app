@@ -24,24 +24,37 @@ class LocalStore {
     final dbPath = path ?? p.join(await getDatabasesPath(), 'chat_them.db');
     final db = await f.openDatabase(
       dbPath,
-      options: OpenDatabaseOptions(version: 1, onCreate: _create),
+      options: OpenDatabaseOptions(version: 2, onCreate: _create, onUpgrade: _upgrade),
     );
     return LocalStore(db);
   }
 
-  static Future<void> _create(Database db, int version) async {
+  /// Version 2: the cache key includes the account. The cache is rebuilt from the server,
+  /// so it is simply recreated; messages waiting in the outbox are kept
+  static Future<void> _upgrade(Database db, int from, int to) async {
+    await db.execute('DROP TABLE IF EXISTS messages');
+    await _createCache(db);
+  }
+
+  static Future<void> _createCache(Database db) async {
     await db.execute('''
       CREATE TABLE messages (
-        id TEXT PRIMARY KEY,
+        id TEXT NOT NULL,
         conversation_id TEXT NOT NULL,
         owner_id TEXT NOT NULL,          -- cache owner (if one phone has several accounts)
         created_at TEXT NOT NULL,
         row_json TEXT NOT NULL,           -- the row exactly as the server sent it
         payload_json TEXT,                -- the decrypted content
         content_key TEXT                  -- content key (Base64) for media and shared notes
+        -- Two accounts on one phone each keep their own copy of the same message
+        ,PRIMARY KEY (owner_id, id)
       )''');
     // Index that makes fetching a conversation's messages in time order fast
     await db.execute('CREATE INDEX idx_msg_conv ON messages(owner_id, conversation_id, created_at)');
+  }
+
+  static Future<void> _create(Database db, int version) async {
+    await _createCache(db);
     await db.execute('''
       CREATE TABLE outbox (
         id TEXT PRIMARY KEY,

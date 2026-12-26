@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/demo_accounts.dart';
 import '../../core/formatters.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
@@ -179,7 +180,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               title: Text(context.s.whoRead),
               onTap: () => Navigator.pop(ctx, 'receipts'),
             ),
-          if (mine && !m.isLocal)
+          if (mine && !m.isLocal && !DemoAccounts.isReadyMessage(m.id))
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
               title: Text(context.s.deleteForEveryone, style: const TextStyle(color: Colors.redAccent)),

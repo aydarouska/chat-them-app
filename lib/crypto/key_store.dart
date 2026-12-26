@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/demo_accounts.dart';
 import 'e2ee.dart';
 
 /// Stores the private key in the phone's secure storage
@@ -29,7 +30,9 @@ class KeyStore {
   /// - If not => generate a new one and upload the public key
   Future<void> ensureIdentity() async {
     final userId = _client.auth.currentUser!.id;
-    var priv = await _storage.read(key: _slot(userId));
+    // The public demo accounts have one fixed key, so the ready-made chats open on any device
+    final demo = DemoAccounts.byId(userId);
+    var priv = demo != null ? await DemoAccounts.privateKeyOf(demo) : await _storage.read(key: _slot(userId));
 
     if (priv == null) {
       final id = await E2ee.generateIdentity();

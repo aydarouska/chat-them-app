@@ -109,7 +109,7 @@ class StringsAr extends AppStrings {
   @override
   String get demoHint => 'أو جرّب على طول بحساب تجريبي (افتح حساب في جهاز والتاني في جهاز تاني واتكلموا)';
   @override
-  String get tryAsAhmed => 'جرّب كـ أحمد';
+  String get tryAsAdam => 'جرّب كـ آدم';
   @override
   String get tryAsSara => 'جرّب كـ سارة';
   @override
@@ -384,6 +384,8 @@ class StringsAr extends AppStrings {
   String get name => 'الاسم';
   @override
   String get about => 'نبذة';
+  @override
+  String get demoProfileFixed => 'اسم وصورة حسابات التجربة ثابتين. اعمل حساب باسمك علشان تغيّرهم';
   @override
   String get showOnline => 'إظهار "متصل" و"آخر ظهور"';
   @override

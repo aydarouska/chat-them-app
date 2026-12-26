@@ -8,10 +8,10 @@ with geo-locked messages, time capsules and a live shared note.**
 ![Flutter](https://img.shields.io/badge/Flutter-3.47+-02569B?logo=flutter)
 ![Supabase](https://img.shields.io/badge/Supabase-Realtime%20%7C%20Postgres-3ECF8E?logo=supabase)
 ![E2EE](https://img.shields.io/badge/E2EE-X25519%20%2B%20AES--256--GCM-5B3CC4)
-![Tests](https://img.shields.io/badge/tests-38%20passing-success)
+![Tests](https://img.shields.io/badge/tests-41%20passing-success)
 ![License](https://img.shields.io/badge/license-All%20rights%20reserved-lightgrey)
 
-[English](#english) · [العربية](#arabic) · [دليل التشغيل بالتفصيل](SETUP_AR.md)
+[English](#english) · [العربية](#arabic) · [Setup guide (Arabic)](SETUP_AR.md)
 
 </div>
 
@@ -27,7 +27,24 @@ with geo-locked messages, time capsules and a live shared note.**
 | 🖥️ Web version | [Open in the browser](https://aydarouska.github.io/chat-them-app/app/) |
 | 📱 Android app | [Download APK](https://aydarouska.github.io/chat-them-app/download/chat-them.apk) |
 
-Demo accounts (password `Demo@12345`): `ahmed@demo.app` · `sara@demo.app`. The login screen has one-tap **Try as Ahmed / Try as Sara** buttons — open one on your phone and the other in the browser, and chat between them live.
+### Ready-made chats: nothing to set up
+
+Tap **Try as Adam** or **Try as Sara** on the sign-in screen (password for all demo accounts: `Demo@12345`). In the web version and in the APK you will find three chats waiting:
+
+| Chat | What it is |
+|---|---|
+| 🇬🇧 **Sara / Adam** | A finished conversation in **English**, with replies, reactions and read receipts |
+| 🇪🇸 **Viaje a Madrid** | A finished group conversation in **Spanish** |
+| 🇪🇬 **جرّب بالعربي** | An **Arabic** group left open for you to write in |
+
+**Try it yourself**
+1. Open the app as Adam on your phone and as Sara in the browser, and write in any of the chats: messages, "typing…" and blue ticks arrive live.
+2. Tap the ✏️ button to **add a new chat or group**. The demo people (Sara, Adam, Lucía, Omar) are listed right away.
+3. Or create your own account from the same screen.
+
+The ready-made messages are protected in the database, so they are always there for the next visitor.
+
+> **About the demo keys:** a real account's private key is created on the device and never leaves it. The four demo accounts are the only exception: they share a fixed key ([`demo_accounts.dart`](lib/core/demo_accounts.dart)) so the ready-made chats open on every device.
 
 > The demo backend shares one Supabase project with my [booking app](https://github.com/aydarouska/booking-app). Every chat table and function is prefixed with `chat_`, so the two apps stay separate.
 
@@ -78,7 +95,7 @@ for each member m:
 - Private keys live in the Keychain / Android Keystore (`flutter_secure_storage`), never on the server.
 - One encryption per message regardless of group size; only the 32-byte key wrap is repeated per member.
 - **Safety number** (60 digits) for verifying there's no man in the middle.
-- Push notifications contain no message content ("📷 Photo from Ahmed").
+- Push notifications contain no message content ("📷 Photo from Adam").
 - Postgres **RLS on every table**, private realtime channels authorised by `realtime.messages` policies, all sensitive writes behind `SECURITY DEFINER` RPCs.
 - *Trade-off, by design:* geo-locked and time-capsule messages give their content key to the server so it can enforce the lock — that's what makes them cheat-proof.
 
@@ -145,8 +162,10 @@ lib/
 supabase/
 ├── migrations/    schema · RLS + RPCs · realtime triggers, storage, push, cron
 ├── functions/     push (FCM v1) · tone-check (Claude)
+├── seed_demo.sql, seed_demo_messages.sql   demo people and the ready-made chats
 └── tests/         Postgres stubs + permission scenario (runs in CI)
 test/              E2EE · CRDT · SQLite outbox · UUIDv7 · parsers
+tool/              build_demo_seed.dart writes the encrypted demo chats
 load-test/         k6 realtime load test (200 virtual users, target p95 < 300 ms)
 ```
 
@@ -183,7 +202,7 @@ Everything else (chat, media, E2EE, groups, geo/time locks, shared notes, live t
 ## 🧪 Tests
 
 ```bash
-flutter test          # 38 tests: crypto, languages, CRDT convergence, outbox, UUIDv7, parsers
+flutter test          # 41 tests: crypto, languages, CRDT convergence, outbox, UUIDv7, parsers
 flutter analyze       # zero issues
 ```
 CI (GitHub Actions — `.github/workflows/ci.yml`) also applies every migration to a real Postgres 16 and runs a permission scenario: non-members can't read, users can't impersonate, time capsules refuse early unlocks, geo locks refuse at 912 m and open at 60 m.
@@ -216,7 +235,9 @@ All rights reserved. The code is public for portfolio and evaluation purposes on
 - **صفحة التجربة:** [aydarouska.github.io/chat-them-app](https://aydarouska.github.io/chat-them-app/)
 - **نسخة الويب:** [افتحها من المتصفح](https://aydarouska.github.io/chat-them-app/app/)
 - **تطبيق أندرويد:** [حمّل الـ APK](https://aydarouska.github.io/chat-them-app/download/chat-them.apk)
-- **حسابات التجربة** (الباسورد `Demo@12345`): `ahmed@demo.app` و `sara@demo.app`. وفي شاشة الدخول زرارين تدخل بيهم بضغطة واحدة. افتح حساب على الموبايل والتاني من المتصفح واتكلم بينهم لايف.
+- **شاتات جاهزة:** دوس **Try as Adam** أو **Try as Sara** (الباسورد `Demo@12345`)، هتلاقي شات كامل بالإنجليزي، وجروب كامل بالأسباني، وجروب بالعربي مفتوح تجرّب فيه بنفسك. موجودين في الويب وفي الـ APK.
+- **ضيف شات جديد:** من زرار ✏️ اختار أي حد من اللي ظاهرين أو اعمل جروب. افتح آدم على الموبايل وسارة من المتصفح، والرسايل هتوصل لايف.
+- الرسايل الجاهزة محمية في الداتابيز، فبتفضل موجودة لكل اللي بيجرّب.
 - الداتابيز موجودة جوه نفس مشروع Supabase بتاع [تطبيق الحجز](https://github.com/aydarouska/booking-app). كل جداول ودوال الشات بتبدأ بـ `chat_` علشان التطبيقين يفضلوا منفصلين.
 
 ### المشروع ده بتاع إيه؟

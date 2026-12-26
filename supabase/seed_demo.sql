@@ -1,25 +1,30 @@
 -- =====================================================================
 -- Chat Them — demo accounts (for the portfolio)
--- Creates two accounts, Ahmed and Sara, both with the password Demo@12345,
--- with an empty conversation between them + a small group, so visitors find something right away.
---
--- Why no ready-made messages? Because messages are end-to-end encrypted with keys created on the phone
--- when the account signs in, so the server itself cannot write a readable message. The first one is sent from the app.
+-- Creates four people, all with the password Demo@12345: Adam and Sara (the two sign-in buttons),
+-- plus Lucía and Omar as contacts, and three chats between them: English, Spanish and Arabic.
+-- The messages themselves are encrypted, so they are in seed_demo_messages.sql (run it right after this file).
 --
 -- Run with: SQL Editor in Supabase → paste the file → Run (safe to run more than once)
 -- =====================================================================
 
 do $$
 declare
-  v_ahmed uuid := 'a0000000-0000-4000-8000-000000000001';
+  v_adam  uuid := 'a0000000-0000-4000-8000-000000000001';
   v_sara  uuid := 'a0000000-0000-4000-8000-000000000002';
+  v_lucia uuid := 'a0000000-0000-4000-8000-000000000003';
+  v_omar  uuid := 'a0000000-0000-4000-8000-000000000004';
+  -- The same ids as in lib/core/demo_accounts.dart
+  v_english uuid := '49f72d64-4674-4865-ae55-6f2ce17131af';
+  v_spanish uuid := 'a0000000-0000-4000-8000-0000000000e5';
+  v_arabic  uuid := 'dffd756b-7585-44f4-ba51-a9ab31cc9150';
   v_user  record;
-  v_conv  uuid;
 begin
   for v_user in
     select * from (values
-      (v_ahmed, 'ahmed@demo.app', 'ahmed', 'Ahmed (demo)'),
-      (v_sara,  'sara@demo.app',  'sara',  'Sara (demo)')
+      (v_adam,  'adam@demo.app',  'adam',  'Adam'),
+      (v_sara,  'sara@demo.app',  'sara',  'Sara'),
+      (v_lucia, 'lucia@demo.app', 'lucia', 'Lucía'),
+      (v_omar,  'omar@demo.app',  'omar',  'Omar')
     ) as t(id, email, username, display_name)
   loop
     -- The account itself in Supabase's auth table
@@ -45,21 +50,29 @@ begin
       'email', now(), now(), now()
     ) on conflict do nothing;
   end loop;
-  -- Both profiles are created automatically by the chat_handle_new_user trigger
+  -- The profiles are created automatically by the chat_handle_new_user trigger
 
-  -- Direct conversation between Ahmed and Sara (same key format as chat_create_direct_conversation)
-  insert into public.chat_conversations (kind, direct_key, created_by)
-  values ('direct', least(v_ahmed::text, v_sara::text) || ':' || greatest(v_ahmed::text, v_sara::text), v_ahmed)
-  on conflict (direct_key) do update set direct_key = excluded.direct_key
-  returning id into v_conv;
-  insert into public.chat_conversation_members (conversation_id, user_id) values (v_conv, v_ahmed), (v_conv, v_sara)
+  -- The names shown in the app (also fixes a demo account that already existed with another name)
+  update public.chat_profiles p set username = d.username, display_name = d.display_name
+  from (values
+    (v_adam, 'adam', 'Adam'), (v_sara, 'sara', 'Sara'), (v_lucia, 'lucia', 'Lucía'), (v_omar, 'omar', 'Omar')
+  ) as d(id, username, display_name)
+  where p.id = d.id;
+
+  -- 1) English: direct chat between Adam and Sara (same key format as chat_create_direct_conversation)
+  insert into public.chat_conversations (id, kind, direct_key, created_by)
+  values (v_english, 'direct', v_adam::text || ':' || v_sara::text, v_adam)
   on conflict do nothing;
+  -- 2) Spanish: a group with Lucía   3) Arabic: a group with Omar, for visitors to try writing in Arabic
+  insert into public.chat_conversations (id, kind, title, created_by) values
+    (v_spanish, 'group', 'Viaje a Madrid 🇪🇸', v_lucia),
+    (v_arabic,  'group', 'جرّب بالعربي ✍️', v_omar)
+  on conflict (id) do update set title = excluded.title, created_by = excluded.created_by;
 
-  -- Demo group owned by Ahmed with Sara as a member (first check that it doesn't already exist)
-  if not exists (select 1 from public.chat_conversations where kind = 'group' and title = 'Demo team 👋' and created_by = v_ahmed) then
-    insert into public.chat_conversations (kind, title, created_by) values ('group', 'Demo team 👋', v_ahmed)
-    returning id into v_conv;
-    insert into public.chat_conversation_members (conversation_id, user_id, role)
-    values (v_conv, v_ahmed, 'owner'), (v_conv, v_sara, 'member');
-  end if;
+  -- Lucía and Omar own the groups, so visitors signed in as Adam or Sara cannot remove anyone
+  insert into public.chat_conversation_members (conversation_id, user_id, role) values
+    (v_english, v_adam, 'member'),  (v_english, v_sara, 'member'),
+    (v_spanish, v_lucia, 'owner'),  (v_spanish, v_adam, 'member'), (v_spanish, v_sara, 'member'),
+    (v_arabic,  v_omar,  'owner'),  (v_arabic,  v_adam, 'member'), (v_arabic,  v_sara, 'member')
+  on conflict (conversation_id, user_id) do update set role = excluded.role;
 end $$;
