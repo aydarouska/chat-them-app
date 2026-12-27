@@ -29,7 +29,14 @@ with geo-locked messages, time capsules and a live shared note.**
 
 ### Ready-made chats: nothing to set up
 
-Tap **Try as Adam** or **Try as Sara** on the sign-in screen (password for all demo accounts: `Demo@12345`). In the web version and in the APK you will find three chats waiting:
+**Demo accounts**
+
+| Name | Email | Password |
+|---|---|---|
+| Adam | `adam@demo.app` | `Demo@12345` |
+| Sara | `sara@demo.app` | `Demo@12345` |
+
+Sign in as **Adam** or **Sara**, or just tap **Try as Adam** / **Try as Sara** on the sign-in screen. In the web version and in the APK you will find three chats waiting:
 
 | Chat | What it is |
 |---|---|
@@ -238,10 +245,17 @@ All rights reserved. The code is public for portfolio and evaluation purposes on
 - **صفحة التجربة:** [aydarouska.github.io/chat-them-app](https://aydarouska.github.io/chat-them-app/)
 - **نسخة الويب:** [افتحها من المتصفح](https://aydarouska.github.io/chat-them-app/app/)
 - **تطبيق أندرويد:** [حمّل الـ APK](https://aydarouska.github.io/chat-them-app/download/chat-them.apk)
-- **شاتات جاهزة:** دوس **Try as Adam** أو **Try as Sara** (الباسورد `Demo@12345`)، هتلاقي شات كامل بالإنجليزي، وجروب كامل بالأسباني، وجروب بالعربي مفتوح تجرّب فيه بنفسك. موجودين في الويب وفي الـ APK.
+- **شاتات جاهزة:** ادخل بحساب آدم أو سارة من الجدول اللي تحت، أو دوس **Try as Adam** أو **Try as Sara**، هتلاقي شات كامل بالإنجليزي، وجروب كامل بالأسباني، وجروب بالعربي مفتوح تجرّب فيه بنفسك. موجودين في الويب وفي الـ APK.
 - **ضيف شات جديد:** من زرار ✏️ اختار أي حد من اللي ظاهرين أو اعمل جروب. افتح آدم على الموبايل وسارة من المتصفح، والرسايل هتوصل لايف.
 - الرسايل الجاهزة محمية في الداتابيز، فبتفضل موجودة لكل اللي بيجرّب.
 - الداتابيز موجودة جوه نفس مشروع Supabase بتاع [تطبيق الحجز](https://github.com/aydarouska/booking-app). كل جداول ودوال الشات بتبدأ بـ `chat_` علشان التطبيقين يفضلوا منفصلين.
+
+**حسابات التجربة**
+
+| الاسم | الإيميل | الباسورد |
+|---|---|---|
+| آدم | `adam@demo.app` | `Demo@12345` |
+| سارة | `sara@demo.app` | `Demo@12345` |
 
 ### المشروع ده بتاع إيه؟
 
